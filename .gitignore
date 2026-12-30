@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Build & Logs
+dist/
+build/
+.expo/
+*.log
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/

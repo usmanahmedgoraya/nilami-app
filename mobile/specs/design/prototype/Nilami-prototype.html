@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nilami prototype</title>
+<meta name="claude:search" content="A working prototype of a verified online auction marketplace with photo upload, loading and offline states and a components page. Switch between buyer, seller and admin to bid live with proxy bids and soft close, pay deposits, hand over items with a code, resolve disputes and approve listings. Runs on a simulated server in the browser with a speed-up clock, a double-entry ledger and an event log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, exact, trustworthy: an auction house that holds your money safely
+   IDEA a working Nilami: phone app for buyers and sellers, admin console, server log beside them
+   PICTURE the live phone itself, big price and server-synced timer
+   COLOUR Nilami tokens: paper #F5F3EE, ink, one green for live and safe, amber act-soon, red stopped
+   TYPE Space Grotesk numbers and titles, Inter text. LAYOUT toolbar, stage (phone or console), server log */
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F3EE,#111412);--card:light-dark(#FFFFFF,#1A1E1B);--sunk:light-dark(#EEEBE4,#242925);--line:light-dark(#E4E1D9,#2E3430);--line2:light-dark(#D7D3C9,#414843);
+--ink:light-dark(#15171C,#EEF0EC);--mut:light-dark(#5B616E,#A2A9A4);--onink:light-dark(#FFFFFF,#111412);
+--br:light-dark(#0A6B4B,#43BC88);--br2:light-dark(#08513A,#7BD8AE);--tint:light-dark(#E3F1EA,#14352A);
+--wa:light-dark(#8A5200,#F2B550);--wat:light-dark(#FBEFD9,#3A2A0E);--da:light-dark(#B3261E,#F38B83);--dat:light-dark(#FBE4E1,#3E1714);--in:light-dark(#1F5FA8,#8CBBF2);--int:light-dark(#E3EDF8,#13294A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'tnum' 1;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.d{font-family:'Space Grotesk',Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.tbtn{border:0;background:none;color:var(--br);font-weight:600;font-size:14px;padding:8px 6px;min-height:40px;display:inline-flex;align-items:center;gap:5px}.tbtn:disabled{color:var(--mut);opacity:.6}
+.nic{padding:7px;border-radius:12px;flex:none;display:grid;place-items:center}.nic.big{padding:12px;border-radius:16px}
+.nrow{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;width:100%;cursor:pointer;border-top:1px solid var(--line);position:relative}.nrow:first-child{border-top:0}
+.nrow:focus-visible{outline:2px solid var(--in);outline-offset:-2px}.nrow.unread{background:color-mix(in srgb,var(--tint) 55%,transparent)}
+.nbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ntitle{min-width:0}.nclamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ndot{width:9px;height:9px;border-radius:50%;background:var(--br);flex:none;margin-top:6px}
+.nseg{flex-wrap:nowrap;overflow-x:auto}.nseg button{white-space:nowrap}
+.emptyst{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:48px 20px;color:var(--ink)}.emptyst svg{color:var(--mut)}
+.av{border-radius:50%;object-fit:cover;background:var(--tint);color:var(--br);display:inline-grid;place-items:center;font-weight:700;font-family:'Space Grotesk',Inter,sans-serif;flex:none}
+.avpick{display:flex;flex-direction:column;align-items:center;gap:6px}.avwrap{position:relative;cursor:pointer;border-radius:50%}.avwrap:focus-within{outline:2px solid var(--in);outline-offset:3px}
+.avov{position:absolute;inset:0;border-radius:50%;background:#15171Cb0;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.avcam{position:absolute;right:0;bottom:0;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--onink);display:grid;place-items:center;border:2px solid var(--bg)}
+.sms{position:absolute;left:10px;right:10px;top:10px;z-index:9;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;box-shadow:0 8px 24px #0002;animation:drop .3s ease-out}
+@keyframes drop{from{transform:translateY(-120%)}}
+.obw .logo,.sms .logo{background:var(--br);color:#fff;font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;display:grid;place-items:center;flex:none}
+.obw{display:flex;flex-direction:column;align-items:center;gap:14px;padding:56px 22px 26px;min-height:100%;box-sizing:border-box}.obw .col{display:flex;flex-direction:column}.obw .btn{flex:none}
+.nlbar{display:flex;gap:6px;width:100%}.nlbar span{flex:1;height:4px;border-radius:2px}
+.pfx{display:flex;align-items:center;border:1px solid var(--line2);border-radius:12px;background:var(--card);padding-left:12px;gap:8px}.pfx span{font-weight:600;font-size:15px;white-space:nowrap}
+.pfx input{border:0!important;flex:1;min-width:0;background:none;outline:0}.pfx:focus-within{outline:2px solid var(--in)}
+.otpin{letter-spacing:.5em;font-size:24px!important;text-align:center;font-family:'Space Grotesk',Inter,sans-serif;font-weight:700}
+.lbl{font-size:13px;font-weight:600}.fs{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.fs legend{margin-bottom:8px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}.chk input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--br)}
+.tgl{cursor:pointer}.tgl input{position:absolute;opacity:0;width:1px;height:1px}.sw{width:44px;height:26px;border-radius:13px;background:var(--mut);position:relative;flex:none;transition:background .15s}
+.sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .15s}
+.tgl input:checked+.sw{background:var(--br)}.tgl input:checked+.sw::after{transform:translateX(18px)}.tgl input:focus-visible+.sw{outline:2px solid var(--in);outline-offset:2px}
+.menu{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:13px 14px;width:100%;cursor:pointer;border-top:1px solid var(--line)}.menu:first-child{border-top:0}.menu:focus-visible{outline:2px solid var(--in);outline-offset:-2px}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px max(2vw,12px);border-bottom:1px solid var(--line);background:var(--card)}
+.brand{display:flex;gap:9px;align-items:center;font:700 18px 'Space Grotesk',sans-serif}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--br);color:#fff;display:grid;place-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--sunk);border-radius:11px}
+.seg button{border:0;background:none;padding:7px 11px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--mut);min-height:36px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px #0002}
+.clock{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.stage{display:flex;flex-wrap:wrap;gap:20px;padding:20px max(2vw,12px);align-items:flex-start;justify-content:center}
+.phone{flex:0 0 390px;max-width:100%;height:800px;background:var(--bg);border:10px solid #15171C;border-radius:46px;position:relative;overflow:hidden;box-shadow:0 20px 50px #0003}
+.scr{position:absolute;inset:0;overflow-y:auto;padding-bottom:96px}
+.side{flex:1 1 320px;max-width:520px;display:flex;flex-direction:column;gap:14px}
+.console{flex:1 1 760px;max-width:1240px;display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:760px}
+</style>
+<header class="top">
+  <div class="brand"><span class="logo">N</span>Nilami <span style="font:500 13px Inter;color:var(--mut)">working prototype</span></div>
+  <div class="seg" id="roles" role="group" aria-label="View as"></div>
+  <div class="clock" id="clock"></div>
+</header>
+<main class="stage" id="stage"><p style="color:var(--mut)">Loading the prototype…</p></main>
+<style>
+.ab{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:12px 8px 6px;position:sticky;top:0;background:var(--bg);z-index:2}
+.ab h1{margin:0;font:600 17px 'Space Grotesk',Inter,system-ui,sans-serif;text-align:center;flex:1}
+.ib{width:44px;height:44px;border:0;background:none;border-radius:12px;display:grid;place-items:center;color:var(--ink);flex:none}
+.pad{padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center}.sb{justify-content:space-between}.wrap{flex-wrap:wrap}
+.mut{color:var(--mut)}.sm{font-size:12.5px}.xs{font-size:11.5px}.b{font-weight:600}
+.ov{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.pos{background:var(--tint);color:var(--br2)}.warn{background:var(--wat);color:var(--wa)}.neg{background:var(--dat);color:var(--da)}.info{background:var(--int);color:var(--in)}.off{background:var(--sunk);color:var(--mut)}
+.btn{min-height:48px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:var(--onink);font-weight:600;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1}
+.btn.sec{background:var(--card);color:var(--ink);border-color:var(--line2)}.btn.br{background:var(--br);border-color:var(--br);color:#fff}
+.btn.dan{background:var(--card);color:var(--da);border-color:var(--da)}.btn.sm{min-height:38px;border-radius:10px;font-size:13.5px;flex:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.photo{border-radius:10px;background:linear-gradient(135deg,var(--sunk),var(--line2));display:grid;place-items:center;color:var(--mut);font-size:11px;flex:none;text-align:center}
+.price{font:600 38px/1 'Space Grotesk',Inter,system-ui,sans-serif;letter-spacing:-.02em}
+.bar{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px 22px;display:flex;flex-direction:column;gap:8px;z-index:3}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:72px;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:3}
+.tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:8px;font-size:10.5px;color:var(--mut)}
+.tabs button[aria-current=page]{color:var(--ink);font-weight:600}
+.panel{border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.live{color:var(--br);font-weight:600;font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.fld{display:flex;flex-direction:column;gap:5px}.fld label{font-size:13px;font-weight:600}
+.fld input,.fld select,.fld textarea{min-height:46px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
+.fld textarea{padding:10px 12px;min-height:80px}
+.sheet{position:absolute;inset:0;background:#15171C80;z-index:5;display:flex;align-items:flex-end}
+.sheet>div{background:var(--card);border-radius:24px 24px 0 0;padding:14px 18px 26px;width:100%;display:flex;flex-direction:column;gap:12px;max-height:92%;overflow:auto}
+.toast{position:absolute;left:12px;right:12px;top:12px;z-index:9;border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px #0003}
+.li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.li:first-child{border-top:0}
+.lot{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}
+.tl{display:flex;gap:10px;font-size:13px}.tl i{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:12px}
+.bub{max-width:80%;border-radius:16px;padding:9px 13px;font-size:14px}
+.qb{flex:1;min-height:52px;border-radius:14px;border:1px solid var(--ink);background:var(--card);font:600 15px 'Space Grotesk',Inter,system-ui,sans-serif}
+.qb:first-child{background:var(--ink);color:var(--onink)}
+</style>
+<style>
+.log{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.log h2,.side h2{margin:0;font:600 15px 'Space Grotesk',Inter,system-ui,sans-serif}
+.ev{font-size:12.5px;display:grid;grid-template-columns:62px 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.ev code{font-size:11.5px;color:var(--br2);background:var(--tint);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.nav{flex:0 0 220px;border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+.nav button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;font-size:13.5px;color:var(--mut);display:flex;justify-content:space-between;min-height:36px}
+.nav button[aria-current=page]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.nav .g{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:12px 10px 3px}
+.cmain{flex:999 1 520px;padding:24px 26px 40px;display:flex;flex-direction:column;gap:16px}
+.cmain h1{margin:0;font:600 26px/1.1 'Space Grotesk',Inter,system-ui,sans-serif;letter-spacing:-.015em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:14px 16px}.kpi b{display:block;font:600 24px 'Space Grotesk',Inter,system-ui,sans-serif;margin-top:2px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap;font-family:'Space Grotesk',Inter,system-ui,sans-serif}
+.scroll td{white-space:nowrap}.scroll td .w{white-space:normal;min-width:240px;display:block}
+.empty{padding:26px;text-align:center;color:var(--mut);font-size:13.5px}
+@media(max-width:700px){.phone{flex-basis:100%;border-width:6px;border-radius:30px}.nav{flex-basis:100%;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.nav .g{display:none}.cmain{padding:18px 14px}}
+</style>
+<style>
+.spin{display:inline-block;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite;flex:none;vertical-align:-3px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.sk{background:linear-gradient(90deg,var(--sunk) 25%,var(--line) 40%,var(--sunk) 60%);background-size:400% 100%;animation:shim 1.3s ease-in-out infinite}
+@keyframes shim{0%{background-position:100% 0}100%{background-position:0 0}}
+.splash{position:absolute;inset:0;z-index:8;background:var(--br);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.splash .logo{background:#fff;color:var(--br);font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;display:grid;place-items:center}
+.pbar{height:6px;border-radius:3px;background:#0002;overflow:hidden;position:relative}.pfill{height:100%;background:currentColor;border-radius:3px;transition:width .15s}
+.pfill.ind{width:40%;position:absolute;animation:ind 1.1s ease-in-out infinite}@keyframes ind{0%{left:-40%}100%{left:100%}}
+.net{position:sticky;top:0;z-index:4;display:flex;gap:8px;align-items:center;padding:8px 14px;font-size:12.5px;font-weight:600}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.up{display:flex;flex-direction:column;gap:10px}
+.drop{position:relative;border:1.5px dashed var(--line2);border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;cursor:pointer;background:var(--card)}
+.drop.over{border-color:var(--br);background:var(--tint)}.drop:focus-within{outline:2px solid var(--in)}
+.tiles{display:grid;gap:8px}
+.tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--sunk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--mut);cursor:default}
+.tile.empty{border:1.5px dashed var(--line2);background:var(--card);cursor:pointer}.tile.empty:focus-within{outline:2px solid var(--in)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile.bad{box-shadow:inset 0 0 0 2px var(--da)}.tile.ok{box-shadow:inset 0 0 0 2px var(--br)}
+.tov{position:absolute;inset:0;background:#15171Cb8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;text-align:center;font-size:11px;font-weight:600}
+.tov .pbar{width:78%;background:#fff4;color:#fff}
+.tlab{position:absolute;left:0;right:0;bottom:0;padding:3px 5px;font-size:10px;font-weight:600;background:linear-gradient(transparent,#0009);color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlab,.tick,.cover,.lowres{pointer-events:none}.tile.empty .tlab{position:static;background:none;color:var(--mut);text-align:center}
+.cover{position:absolute;left:5px;top:5px;font-size:9.5px;font-weight:700;background:var(--ink);color:var(--onink);border-radius:5px;padding:1px 5px}
+.tick{position:absolute;left:5px;bottom:20px;width:18px;height:18px;border-radius:50%;background:var(--br);color:#fff;display:grid;place-items:center}
+.rm{position:absolute;right:4px;top:4px;width:28px;height:28px;border-radius:50%;border:0;background:#15171Ccc;color:#fff;font-size:17px;line-height:1}
+.lowres{position:absolute;right:4px;bottom:20px;font-size:9px;font-weight:700;background:var(--wat);color:var(--wa);border-radius:4px;padding:1px 4px}
+.strip{display:flex;gap:6px;overflow-x:auto}.strip img{width:64px;height:48px;object-fit:cover;border-radius:8px;flex:none}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-bottom:12px}.gal figure{margin:0;flex:0 0 100%;scroll-snap-align:start;position:relative}
+.gal img{width:100%;height:220px;object-fit:cover;display:block}.gal figcaption{position:absolute;right:10px;bottom:10px;background:#15171Cb8;color:#fff;font-size:11.5px;font-weight:600;border-radius:7px;padding:3px 8px}
+.kitwrap{flex:1 1 100%;max-width:1240px;display:flex;flex-direction:column;gap:16px}.kith h1{margin:0 0 4px;font-size:32px}
+.kit{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}.kit h2{margin:0;font:600 17px 'Space Grotesk',Inter,sans-serif}
+.kitb{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.kitb>.panel,.kitb>.net{flex:1 1 280px}.kitb>.fld{flex:1 1 220px}
+.mini{width:203px;height:416px;border:6px solid #15171C;border-radius:26px;overflow:hidden;position:relative;background:var(--bg);flex:none}
+.mini-in{width:390px;height:800px;transform:scale(.49);transform-origin:top left;position:relative;background:var(--bg)}
+</style>
+<script>
+{
+/* ================= utilities ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=n=>Math.round(n*100);                       // PKR -> paisa
+const fmt=(p,pre=true)=>(pre?'PKR ':'')+Math.round(p/100).toLocaleString('en-IN');
+const uid=p=>p+'_'+Math.random().toString(36).slice(2,8);
+const ICON={back:'<path d="M15 18l-6-6 6-6"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/>',act:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',chat:'<path d="M21 12a8 8 0 01-11.6 7.1L4 21l1.9-5.4A8 8 0 1121 12z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',sell:'<path d="M12 5v14M5 12h14"/>',bell:'<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>',lock:'<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4z"/>',alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>',pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',check:'<path d="M20 6L9 17l-5-5"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const chip=(t,k='off')=>`<span class="chip ${k}">${esc(t)}</span>`;
+class BizError extends Error{constructor(code,details={}){super(code);this.code=code;this.details=details}}
+const MSG={LOT_NOT_LIVE:'This lot is not live.',LOT_PAUSED:'Auction paused — your time is protected.',BID_TOO_LOW:'Someone bid first. Minimum is now ',ALREADY_LEADING:'You are already the highest bidder. Raise your maximum instead.',PROXY_MUST_INCREASE:'A maximum can only be raised, never lowered.',DEPOSIT_REQUIRED:'Pay the deposit before bidding.',IS_SELLER:'You cannot bid on your own lot.',ACCOUNT_SUSPENDED:'Your account is suspended.',UNPAID_ORDERS_LIMIT:'Pay one of your 3 unpaid wins before bidding again.',LARGE_BID_CONFIRMATION_REQUIRED:'That is more than 5× the current price. Confirm to continue.',KYC_REQUIRED:'Verify your identity to bid in this category.',INVALID_STATE_TRANSITION:'That action is not allowed in this state.',WRONG_CODE:'Wrong code. Attempts left: ',HANDOVER_LOCKED:'Too many wrong codes. Support has been alerted.'};
+const msgOf=e=>e.code==='BID_TOO_LOW'?MSG.BID_TOO_LOW+fmt(e.details.min):e.code==='WRONG_CODE'?MSG.WRONG_CODE+e.details.left:(MSG[e.code]||e.message);
+
+/* ================= clock (simulated, speed-up) ================= */
+let S, UI;
+const now=()=>S.clock.sim+(Date.now()-S.clock.real)*S.clock.speed;
+const setSpeed=x=>{S.clock={sim:now(),real:Date.now(),speed:x}};
+const MIN=60000,H=3600000;
+const left=t=>{const s=Math.max(0,Math.ceil((t-now())/1000));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;return d?`${d}d ${h}h`:h?`${h}h ${String(m).padStart(2,'0')}m`:`${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`};
+const clk=t=>new Date(t).toLocaleTimeString('en-PK',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Karachi'});
+
+/* ================= rules (spec 1.4, 1.5) ================= */
+const RULES={commissionBps:500,softClose:{windowSec:120,extendSec:120,maxTotalExtensionSec:1800},payDeadlineH:24,handoverDays:7,codeAttempts:5,maxUnpaid:3,maxJump:5,secondChanceH:24,reserveDecisionH:24,minAfterResumeSec:300};
+const INCS=[{from:0,to:P(9999),inc:P(100)},{from:P(10000),to:P(99999),inc:P(500)},{from:P(100000),to:P(999999),inc:P(2000)},{from:P(1000000),to:P(9999999),inc:P(10000)},{from:P(10000000),to:null,inc:P(50000)}];
+const CATS={auto:{name:'Automobiles',deposit:P(50000),inspH:48,kycBuyer:true},elec:{name:'Electronics',deposit:P(2000),inspH:24,kycBuyer:false}};
+const bps=(a,b)=>Math.floor((a*b+5000)/10000); // half-up on paisa (F-12, proposed)
+
+/* ================= bid engine: spec 7.4 / 7.6, pure ================= */
+function minInc(p,t){for(const b of t)if(p>=b.from&&(b.to==null||p<=b.to))return b.inc;return t[t.length-1].inc}
+function softClose(s,now){const sc=s.softClose,rem=(s.endAt-now)/1000;if(rem>sc.windowSec)return{endAt:s.endAt,ext:0};
+  const room=sc.maxTotalExtensionSec-s.totalExt;const add=Math.max(0,Math.min((now+sc.extendSec*1000-s.endAt)/1000,room));return{endAt:s.endAt+add*1000,ext:add}}
+function applyBid(s,inp,now){
+  if(s.status==='PAUSED')throw new BizError('LOT_PAUSED');
+  if(s.status!=='LIVE'||now>=s.endAt)throw new BizError('LOT_NOT_LIVE');
+  const inc=p=>minInc(p,s.incs),R=s.reserve,my=inp.kind==='PROXY'?'PROXY_AUTO':'MANUAL',bids=[];
+  const minNext=s.leaderId?s.price+inc(s.price):s.start;
+  const fin=r=>{const moved=r.price!==s.price||r.leaderId!==s.leaderId;const sc=moved?softClose(s,now):{endAt:s.endAt,ext:0};return{...r,endAt:sc.endAt,ext:sc.ext}};
+  if(inp.userId===s.leaderId){
+    if(inp.kind==='MANUAL')throw new BizError('ALREADY_LEADING');
+    if(inp.amount<=s.leaderMax)throw new BizError('PROXY_MUST_INCREASE');
+    let price=s.price;if(R&&price<R&&inp.amount>=R){price=R;bids.push({userId:s.leaderId,amount:price,type:'PROXY_AUTO'})}
+    return fin({price,leaderId:s.leaderId,leaderMax:inp.amount,bids,outbid:null})}
+  if(inp.amount<minNext)throw new BizError('BID_TOO_LOW',{min:minNext});
+  const cm=inp.amount;
+  if(!s.leaderId){let price=inp.kind==='PROXY'?s.start:inp.amount;if(inp.kind==='PROXY'&&R&&cm>=R)price=Math.max(price,R);
+    bids.push({userId:inp.userId,amount:price,type:my});return fin({price,leaderId:inp.userId,leaderMax:cm,bids,outbid:null})}
+  if(cm>s.leaderMax){if(s.leaderMax>s.price)bids.push({userId:s.leaderId,amount:s.leaderMax,type:'PROXY_AUTO'});
+    let price=inp.kind==='PROXY'?Math.min(cm,s.leaderMax+inc(s.leaderMax)):inp.amount;price=Math.max(price,minNext);
+    if(inp.kind==='PROXY'&&R&&cm>=R)price=Math.max(price,R);
+    bids.push({userId:inp.userId,amount:price,type:my});return fin({price,leaderId:inp.userId,leaderMax:cm,bids,outbid:s.leaderId})}
+  bids.push({userId:inp.userId,amount:cm,type:my});
+  const price=cm===s.leaderMax?s.leaderMax:Math.min(s.leaderMax,cm+inc(cm));
+  bids.push({userId:s.leaderId,amount:price,type:'PROXY_AUTO'});
+  return fin({price,leaderId:s.leaderId,leaderMax:s.leaderMax,bids,outbid:inp.userId})}
+window.__nilamiEngine={applyBid,minInc,INCS,P};
+
+/* ================= seed data ================= */
+function seed(){
+  const t=Date.now();
+  S={v:2,clock:{sim:t,real:t,speed:10},rivals:true,seq:122,
+   users:{
+    ahmed:{id:'ahmed',name:'Ahmed Raza',roles:['BUYER'],kyc:'APPROVED',city:'Faisalabad',phone:'+92 300 1234567',email:'ahmed.raza@example.com',emailOk:true,lang:'en',created:t-90*86400000,defaults:0,suspended:false},
+    sara:{id:'sara',name:'Sara Javed',roles:['BUYER'],kyc:'NONE',city:'Lahore',phone:'+92 321 4455667',email:'',lang:'ur',created:t-40*86400000,defaults:0,suspended:false},
+    usman:{id:'usman',name:'Usman M.',roles:['BUYER','SELLER'],kyc:'APPROVED',payouts:true,city:'Faisalabad',phone:'+92 333 7654321',email:'usman@example.com',emailOk:true,lang:'en',created:t-200*86400000,defaults:0,suspended:false},
+    fatima:{id:'fatima',name:'Fatima Noor',roles:['BUYER','SELLER'],kyc:'SUBMITTED',payouts:false,city:'Faisalabad',created:t-3*86400000,defaults:0,suspended:false},
+    bilal:{id:'bilal',name:'Bilal A.',roles:['BUYER'],kyc:'APPROVED',bot:true,created:t-300*86400000,defaults:0},
+    kamran:{id:'kamran',name:'Kamran K.',roles:['BUYER'],kyc:'APPROVED',bot:true,created:t-300*86400000,defaults:0}},
+   kyc:[{id:'k1',userId:'fatima',purpose:'SELLER',cnic:'•••••-•••••••-8',status:'SUBMITTED',at:t-17*H}],
+   listings:{},events:{},lots:{},bids:[],deposits:{},orders:{},ledger:[],notifs:[],audit:[],chats:{},watch:{},disputes:{},jobs:[],botMax:{}};
+  const L=(id,sellerId,cat,title,meta,start,reserve,status)=>S.listings[id]={id,sellerId,cat,title,meta,start:P(start),reserve:reserve?P(reserve):null,status,photos:8,docs:true,created:t};
+  L('l1','usman','auto','Honda City 1.5 Aspire 2020','45,000 km · Petrol · Automatic · Faisalabad',4000000,4200000,'SCHEDULED');
+  L('l2','usman','elec','iPhone 14 Pro 256GB','PTA approved · 91% battery · box and invoice',150000,null,'SCHEDULED');
+  L('l3','usman','auto','Toyota Corolla GLi 2018','71,000 km · Manual · Lahore',3800000,4000000,'SCHEDULED');
+  L('l4','usman','elec','Samsung S23 Ultra','PTA approved · 256GB · Phantom black',200000,null,'IN_AUCTION');
+  L('l5','usman','elec','Dell XPS 13 9310','i7 · 16GB · 512GB',90000,null,'IN_AUCTION');
+  L('l6','fatima','auto','Suzuki Cultus VXL 2019','58,000 km · Manual · Faisalabad',2100000,null,'UNDER_REVIEW');
+  L('l7','usman','elec','MacBook Air M2 2023','8GB · 256GB · box and invoice',180000,200000,'APPROVED');
+  S.events.e1={id:'e1',title:'Sunday Night Cars',cat:'auto',status:'LIVE'};
+  S.events.e2={id:'e2',title:'Phones Friday',cat:'elec',status:'LIVE'};
+  const lot=(id,ev,lid,startAt,endAt,status)=>{const l=S.listings[lid];S.lots[id]={id,eventId:ev,listingId:lid,sellerId:l.sellerId,cat:l.cat,title:l.title,meta:l.meta,status,startAt,endAt,origEnd:endAt,start:l.start,reserve:l.reserve,price:null,leaderId:null,leaderMax:null,bidCount:0,aliases:{},totalExt:0,extCount:0,incs:INCS,softClose:RULES.softClose,deposit:CATS[l.cat].deposit,lotNo:Object.keys(S.lots).length+12}};
+  lot('lt1','e1','l1',t-20*MIN,t+40*MIN,'LIVE');
+  lot('lt2','e2','l2',t+6*MIN,t+40*MIN,'SCHEDULED');
+  lot('lt3','e1','l3',t+10*MIN,t+55*MIN,'SCHEDULED');
+  lot('lt4','e2','l4',t-30*MIN,t-20*MIN,'ENDED_SOLD');lot('lt5','e2','l5',t-50*MIN,t-40*MIN,'ENDED_SOLD');
+  // live history on lt1 so the room opens mid-auction
+  S.deposits['lt1:bilal']={status:'HELD'};S.deposits['lt1:kamran']={status:'HELD'};S.deposits['lt1:ahmed']={status:'HELD'};
+  S.botMax.lt1={bilal:P(4410000),kamran:P(4480000)};S.botMax.lt2={bilal:P(176000),kamran:P(182000)};S.botMax.lt3={kamran:P(4050000)};
+  const sv=S.clock;S.clock={sim:t-12*MIN,real:Date.now(),speed:1};
+  try{placeBid('kamran','lt1',P(4400000),'PROXY');placeBid('bilal','lt1',P(4210000),'MANUAL');}catch(e){}
+  S.clock={...sv,real:Date.now()};
+  // finished orders to show the rest of the life cycle
+  const ord=(id,lotId,buyer,final,status,extra={})=>{const l=S.lots[lotId];S.orders[id]={id,no:'NLM-'+id.toUpperCase(),lotId,buyerId:buyer,sellerId:l.sellerId,title:l.title,cat:l.cat,final:P(final),depositApplied:l.deposit,status,payDue:t+18*H,created:t-20*MIN,code:String(100000+Math.floor(Math.random()*899999)),attempts:0,...extra};l.price=P(final);l.leaderId=buyer;l.bidCount=9};
+  ord('7q1a','lt4','ahmed',241000,'AWAITING_PAYMENT');S.deposits['lt4:ahmed']={status:'CAPTURED'};
+  ledgerPost('DEPOSIT_CAPTURED',[['BUYER_CARD','D',P(2000)],['ESCROW','C',P(2000)]],{orderId:'7q1a'});
+  ord('4t2d','lt5','sara',112000,'HANDED_OVER',{inspEnd:t+30*H,paidAt:t-2*H});S.deposits['lt5:sara']={status:'APPLIED'};
+  ledgerPost('DEPOSIT_CAPTURED',[['BUYER_CARD','D',P(2000)],['ESCROW','C',P(2000)]],{orderId:'4t2d'});
+  ledgerPost('ORDER_PAID',[['BUYER_CARD','D',P(110000)],['ESCROW','C',P(110000)]],{orderId:'4t2d'});
+  S.chats.c1={id:'c1',listingId:'l1',buyerId:'ahmed',sellerId:'usman',msgs:[{from:'ahmed',text:'Assalam o alaikum. Is the service book complete?',at:t-50*MIN,st:'DELIVERED'},{from:'usman',text:'Walaikum assalam. Yes, every service at the Honda dealer, last one in October.',at:t-45*MIN,st:'DELIVERED'}]};
+  S.watch['ahmed:lt2']=true;
+  S.audit=[];S.notifs=[];
+  log('SYSTEM','seed','Demo data loaded: 2 live events, 1 live lot, 2 orders');
+  const old=(u,ti,b,k,ago,rd=true)=>S.notifs.push({id:uid('n'),userId:u,title:ti,body:b,kind:k,at:t-ago,read:rd});
+  old('ahmed','Identity approved','You can now bid on cars.','pos',2*86400000+3*H);old('ahmed','Deposit released','Toyota Corolla GLi 2017','off',26*H);old('ahmed',"You've been outbid",'Honda City 1.5 Aspire 2020: someone bid higher. Bid again in the live room.','warn',50*MIN,false);
+  old('usman','Listing approved','Honda City 1.5 Aspire 2020','pos',3*86400000);old('usman','Payout sent','PKR 18,40,000 for Suzuki Cultus VXL 2019','pos',30*H);old('sara','Payment received','Show your handover code to the seller only after you have the item.','pos',20*H,false);
+  notify('ahmed','You won Samsung S23 Ultra','Pay '+fmt(P(239000))+' within 24 hours.','pos');S.notifs.sort((a,b)=>b.at-a.at);
+}
+
+/* ================= server-side services (simulated API) ================= */
+function log(actor,action,detail){S.audit.unshift({at:now(),actor,action,detail});S.audit.length=Math.min(S.audit.length,200)}
+function notify(userId,title,body,kind='info'){const n={id:uid('n'),userId,title,body,kind,at:now(),read:false};S.notifs.unshift(n);
+  const pr=S.users[userId]?.prefs;if(UI&&userId===UI.as&&!(pr&&pr[nInfo(n).cat==='account'?'account':nInfo(n).cat]===false))UI.toast={text:title,kind}}
+function ledgerPost(type,entries,ref={}){const d=entries.filter(e=>e[1]==='D').reduce((a,e)=>a+e[2],0),c=entries.filter(e=>e[1]==='C').reduce((a,e)=>a+e[2],0);
+  if(d!==c)throw new Error('Unbalanced ledger transaction');const txn=uid('txn');for(const[acc,dir,amt]of entries)S.ledger.push({txn,type,acc,dir,amt,at:now(),...ref})}
+const TRANS={lot:{SCHEDULED:['LIVE','WITHDRAWN'],LIVE:['ENDED_SOLD','ENDED_RESERVE_NOT_MET','ENDED_NO_BIDS','PAUSED','WITHDRAWN'],PAUSED:['LIVE','WITHDRAWN'],ENDED_RESERVE_NOT_MET:['ENDED_SOLD','UNSOLD'],ENDED_NO_BIDS:['UNSOLD'],ENDED_SOLD:['SOLD','UNSOLD']},
+ order:{AWAITING_PAYMENT:['PAID_HELD','DEFAULTED','CANCELLED'],PAID_HELD:['HANDED_OVER','SHIPPED','CANCELLED'],SHIPPED:['HANDED_OVER','CANCELLED'],HANDED_OVER:['COMPLETED','DISPUTED'],DISPUTED:['COMPLETED','RETURN_REQUESTED'],RETURN_REQUESTED:['REFUNDED']},
+ listing:{DRAFT:['UNDER_REVIEW','WITHDRAWN'],UNDER_REVIEW:['APPROVED','REJECTED','CHANGES_REQUESTED'],CHANGES_REQUESTED:['UNDER_REVIEW'],APPROVED:['SCHEDULED','WITHDRAWN'],SCHEDULED:['IN_AUCTION','WITHDRAWN'],IN_AUCTION:['SOLD','UNSOLD'],UNSOLD:['APPROVED']}};
+function move(kind,obj,to){const ok=(TRANS[kind][obj.status]||[]).includes(to);if(!ok)throw new BizError('INVALID_STATE_TRANSITION');obj.status=to}
+const aliasOf=(lot,u)=>lot.aliases[u]||'—';
+const unpaid=u=>Object.values(S.orders).filter(o=>o.buyerId===u&&o.status==='AWAITING_PAYMENT').length;
+function canBid(userId,lot){const u=S.users[userId];
+  if(u.suspended)return'ACCOUNT_SUSPENDED';if(lot.status==='PAUSED')return'LOT_PAUSED';if(lot.status!=='LIVE')return'LOT_NOT_LIVE';
+  if(lot.sellerId===userId)return'IS_SELLER';if(CATS[lot.cat].kycBuyer&&u.kyc!=='APPROVED')return'KYC_REQUIRED';
+  if(unpaid(userId)>=RULES.maxUnpaid)return'UNPAID_ORDERS_LIMIT';if(S.deposits[lot.id+':'+userId]?.status!=='HELD')return'DEPOSIT_REQUIRED';return null}
+function placeBid(userId,lotId,amount,kind='MANUAL',confirmLarge=false){
+  const lot=S.lots[lotId],why=canBid(userId,lot);if(why)throw new BizError(why);
+  const ref=lot.price??lot.start;if(kind==='MANUAL'&&amount>ref*RULES.maxJump&&!confirmLarge)throw new BizError('LARGE_BID_CONFIRMATION_REQUIRED');
+  const r=applyBid(lot,{userId,kind,amount},now());
+  for(const b of r.bids){if(!lot.aliases[b.userId])lot.aliases[b.userId]='Bidder '+(Object.keys(lot.aliases).length+1);
+    S.bids.forEach(x=>{if(x.lotId===lotId&&x.status==='LEADING')x.status='OUTBID'});
+    S.bids.push({lotId,userId:b.userId,amount:b.amount,type:b.type,status:'LEADING',at:now()})}
+  // the request's own bid may have been defended: the leader's auto bid is the LEADING one
+  Object.assign(lot,{price:r.price,leaderId:r.leaderId,leaderMax:r.leaderMax,bidCount:lot.bidCount+r.bids.length,endAt:r.endAt});
+  if(r.ext){lot.totalExt+=r.ext;lot.extCount++;log('SYSTEM','lot:extended',`${lot.title} +${Math.round(r.ext)}s (soft close)`)}
+  log(S.users[userId].bot?'RIVAL':'USER','bid.placed',`${aliasOf(lot,userId)} ${kind==='PROXY'?'set a max':'bid'} on ${lot.title} → price ${fmt(r.price)}`);
+  if(r.outbid&&r.outbid!==userId)notify(r.outbid,"You've been outbid",`${lot.title}: ${fmt(r.price)}. Bid ${fmt(r.price+minInc(r.price,lot.incs))} or more.`,'warn');
+  if(r.outbid===userId&&!S.users[userId].bot)notify(userId,'Your bid was beaten at once',`The leader's hidden maximum defended at ${fmt(r.price)}.`,'warn');
+  return r}
+function payDeposit(userId,lotId){const lot=S.lots[lotId],k=lotId+':'+userId;
+  if(S.deposits[k]&&['PENDING','HELD'].includes(S.deposits[k].status))throw new BizError('ALREADY_EXISTS');
+  if(lot.sellerId===userId)throw new BizError('IS_SELLER');
+  S.deposits[k]={status:'PENDING',amount:lot.deposit,at:now()};log('USER','deposit.create',`PaymentIntent (manual capture) ${fmt(lot.deposit)} for ${lot.title}`);
+  S.jobs.push({type:'depositWebhook',key:k,real:Date.now()+1400})}
+function payOrder(orderId){const o=S.orders[orderId];if(o.status!=='AWAITING_PAYMENT')throw new BizError('INVALID_STATE_TRANSITION');
+  o.paying=true;log('USER','order.pay',`PaymentIntent ${fmt(o.final-o.depositApplied)} for ${o.no}`);S.jobs.push({type:'payWebhook',orderId,real:Date.now()+1600})}
+function completeOrder(o,refund=0){move('order',o,'COMPLETED');o.completedAt=now();const paidOut=o.final-refund,comm=bps(paidOut,RULES.commissionBps);
+  if(refund){ledgerPost('REFUND',[['ESCROW','D',refund],['REFUNDS','C',refund]],{orderId:o.id})}
+  ledgerPost('COMMISSION',[['ESCROW','D',comm],['PLATFORM_REVENUE','C',comm]],{orderId:o.id});
+  ledgerPost('SELLER_SHARE',[['ESCROW','D',paidOut-comm],['SELLER_PAYABLE','C',paidOut-comm]],{orderId:o.id});
+  o.payout={amount:paidOut-comm,status:'PENDING'};const lot=S.lots[o.lotId];if(lot.status==='ENDED_SOLD')move('lot',lot,'SOLD');
+  const l=S.listings[lot.listingId];if(l.status==='IN_AUCTION')move('listing',l,'SOLD');
+  S.jobs.push({type:'payout',orderId:o.id,real:Date.now()+1800});
+  notify(o.buyerId,'Order completed',`${o.title}. Thank you!`,'pos');log('SYSTEM','order.completed',`${o.no}: commission ${fmt(comm)}, seller share ${fmt(paidOut-comm)}`)}
+function openLot(lot){move('lot',lot,'LIVE');const l=S.listings[lot.listingId];if(l.status==='SCHEDULED')move('listing',l,'IN_AUCTION');
+  log('SYSTEM','lot:opened',lot.title);Object.keys(S.watch).filter(k=>k.endsWith(':'+lot.id)).forEach(k=>notify(k.split(':')[0],'Now live',lot.title,'pos'))}
+function closeLot(lot){
+  if(lot.status!=='LIVE'||now()<lot.endAt)return;
+  const l=S.listings[lot.listingId];lot.closedAt=now();
+  const bidders=[...new Set(S.bids.filter(b=>b.lotId===lot.id).map(b=>b.userId))];
+  const hi={};S.bids.filter(b=>b.lotId===lot.id).forEach(b=>hi[b.userId]=Math.max(hi[b.userId]||0,b.amount));
+  const runner=bidders.filter(u=>u!==lot.leaderId).sort((a,b)=>hi[b]-hi[a])[0];lot.runnerUp=runner||null;
+  if(!lot.bidCount){move('lot',lot,'ENDED_NO_BIDS');move('listing',l,'UNSOLD');notify(lot.sellerId,'No bids',lot.title,'off')}
+  else if(lot.reserve&&lot.price<lot.reserve){move('lot',lot,'ENDED_RESERVE_NOT_MET');lot.reserveDue=now()+RULES.reserveDecisionH*H;
+    notify(lot.sellerId,'Reserve not met',`${lot.title}: highest bid ${fmt(lot.price)}. Decide within 24 hours.`,'warn')}
+  else sellLot(lot,'WIN');
+  for(const u of bidders){if(u===lot.leaderId||u===lot.runnerUp)continue;releaseDeposit(lot.id,u)}
+  if(lot.status!=='ENDED_SOLD'&&lot.status!=='ENDED_RESERVE_NOT_MET')for(const u of bidders)releaseDeposit(lot.id,u);
+  log('SYSTEM','lot:ended',`${lot.title} → ${lot.status}${lot.leaderId?' at '+fmt(lot.price):''}`)}
+function sellLot(lot,source){if(lot.status!=='ENDED_SOLD')move('lot',lot,'ENDED_SOLD');const id=(++S.seq).toString(36)+Math.random().toString(36).slice(2,4);
+  const dep=S.deposits[lot.id+':'+lot.leaderId];let applied=0;
+  if(dep&&dep.status==='HELD'){dep.status='CAPTURED';applied=lot.deposit;ledgerPost('DEPOSIT_CAPTURED',[['BUYER_CARD','D',applied],['ESCROW','C',applied]],{orderId:id})}
+  S.orders[id]={id,no:'NLM-'+id.toUpperCase(),lotId:lot.id,buyerId:lot.leaderId,sellerId:lot.sellerId,title:lot.title,cat:lot.cat,final:lot.price,depositApplied:applied,status:'AWAITING_PAYMENT',payDue:now()+RULES.payDeadlineH*H,created:now(),source,attempts:0};
+  notify(lot.leaderId,'You won '+lot.title,`Pay ${fmt(lot.price-applied)} within 24 hours.`,'pos');notify(lot.sellerId,'Lot sold',`${lot.title} at ${fmt(lot.price)}`,'pos');
+  if(lot.runnerUp)notify(lot.runnerUp,'Auction ended',`${lot.title}: you were the runner-up. Your deposit stays held until the winner pays.`,'off')}
+function releaseDeposit(lotId,u){const d=S.deposits[lotId+':'+u];if(d&&['HELD','PENDING'].includes(d.status)){d.status='RELEASED';if(!S.users[u].bot)notify(u,'Deposit released',S.lots[lotId].title,'off')}}
+function defaultOrder(o){move('order',o,'DEFAULTED');const lot=S.lots[o.lotId];const d=S.deposits[lot.id+':'+o.buyerId];
+  if(d&&d.status==='CAPTURED'){d.status='FORFEITED';ledgerPost('DEPOSIT_FORFEITED',[['ESCROW','D',o.depositApplied],['PLATFORM_REVENUE','C',o.depositApplied]],{orderId:o.id})}
+  S.users[o.buyerId].defaults++;notify(o.buyerId,'Payment missed: deposit kept',o.title,'neg');log('SYSTEM','order.defaulted',o.no);
+  const r=lot.runnerUp;if(r&&S.deposits[lot.id+':'+r]?.status==='HELD'){const hi=Math.max(...S.bids.filter(b=>b.lotId===lot.id&&b.userId===r).map(b=>b.amount));
+    if(!lot.reserve||hi>=lot.reserve){lot.offer={userId:r,amount:hi,expires:now()+RULES.secondChanceH*H,status:'OPEN'};notify(r,'Second-chance offer',`${lot.title} at your bid ${fmt(hi)}`,'pos');return}}
+  move('lot',lot,'UNSOLD');log('SYSTEM','lot.unsold',lot.title)}
+function runJobs(){let changed=false;const t=now(),r=Date.now();
+  for(const lot of Object.values(S.lots)){
+    if(lot.status==='SCHEDULED'&&t>=lot.startAt){openLot(lot);changed=true}
+    if(lot.status==='LIVE'&&t>=lot.endAt){closeLot(lot);changed=true}
+    if(lot.status==='ENDED_RESERVE_NOT_MET'&&t>=lot.reserveDue){move('lot',lot,'UNSOLD');releaseDeposit(lot.id,lot.leaderId);changed=true}
+    if(lot.offer?.status==='OPEN'&&t>=lot.offer.expires){lot.offer.status='EXPIRED';releaseDeposit(lot.id,lot.offer.userId);move('lot',lot,'UNSOLD');changed=true}}
+  for(const o of Object.values(S.orders)){
+    if(o.status==='AWAITING_PAYMENT'&&!o.paying&&t>=o.payDue){defaultOrder(o);changed=true}
+    if(o.status==='HANDED_OVER'&&o.inspEnd&&t>=o.inspEnd){completeOrder(o);log('SYSTEM','order.autoComplete',o.no);changed=true}}
+  for(const j of S.jobs.filter(j=>r>=j.real)){S.jobs.splice(S.jobs.indexOf(j),1);changed=true;
+    if(j.type==='depositWebhook'){const d=S.deposits[j.key];if(d?.status!=='PENDING')continue;const lot=S.lots[j.key.split(':')[0]];
+      if(!['SCHEDULED','LIVE','PAUSED'].includes(lot.status)){d.status='RELEASED';log('STRIPE','webhook',`late hold on ended lot → cancelled (EC-32)`);continue}
+      d.status='HELD';d.authExp=now()+7*24*H;log('STRIPE','payment_intent.amount_capturable_updated',`deposit HELD for ${lot.title}`);notify(j.key.split(':')[1],'Deposit held',`${fmt(lot.deposit)} · you can bid now`,'pos')}
+    if(j.type==='payWebhook'){const o=S.orders[j.orderId];o.paying=false;if(o.status!=='AWAITING_PAYMENT'){log('STRIPE','webhook',`payment for ${o.no} after ${o.status} → refunded and flagged`);continue}
+      move('order',o,'PAID_HELD');o.paidAt=now();o.handoverDue=now()+RULES.handoverDays*24*H;o.code=String(100000+Math.floor(Math.random()*899999));
+      const amt=o.final-o.depositApplied;ledgerPost('ORDER_PAID',[['BUYER_CARD','D',amt],['ESCROW','C',amt]],{orderId:o.id});
+      const d=S.deposits[o.lotId+':'+o.buyerId];if(d?.status==='CAPTURED')d.status='APPLIED';
+      const lot=S.lots[o.lotId];if(lot.runnerUp)releaseDeposit(lot.id,lot.runnerUp);
+      log('STRIPE','payment_intent.succeeded',`${o.no} paid ${fmt(amt)} → PAID_HELD, handover code issued`);
+      notify(o.buyerId,'Payment received','Show your handover code to the seller only after you have the item.','pos');notify(o.sellerId,'Buyer paid',`${o.title}: arrange the handover within 7 days.`,'pos')}
+    if(j.type==='payout'){const o=S.orders[j.orderId];if(o.payout.status!=='PENDING')continue;o.payout.status='PAID';
+      ledgerPost('PAYOUT',[['SELLER_PAYABLE','D',o.payout.amount],['SELLER_PAID','C',o.payout.amount]],{orderId:o.id});
+      log('STRIPE','transfer.created',`payout:${o.id} ${fmt(o.payout.amount)} to seller`);notify(o.sellerId,'Payout sent',`${fmt(o.payout.amount)} for ${o.title}`,'pos')}}
+  if(S.rivals&&rivals())changed=true;
+  return changed}
+function rivals(){let acted=false;
+  for(const lot of Object.values(S.lots)){if(lot.status!=='LIVE')continue;const maxes=S.botMax[lot.id]||{};
+    for(const[b,mx]of Object.entries(maxes)){if(lot.leaderId===b)continue;
+      const next=lot.leaderId?lot.price+minInc(lot.price,lot.incs):lot.start;if(next>mx)continue;
+      const k=lot.id+':'+b;if(!S.deposits[k])S.deposits[k]={status:'HELD'};
+      const lastBot=lot.lastBotAt||0;if(Date.now()-lastBot<5000+Math.random()*9000)continue;
+      if(Math.random()<.35){lot.lastBotAt=Date.now();try{placeBid(b,lot.id,next,'MANUAL');acted=true}catch(e){}}}}
+  return acted}
+
+/* ================= persistence ================= */
+const KEY='nilami-proto-v1';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===2){S=s;S.clock.real=Date.now();return true}}catch(e){}return false}
+
+/* ================= UI state ================= */
+UI={as:'ahmed',stack:{},tab:{},admin:'dashboard',sheet:null,toast:null,err:null,draft:{}};
+const ROLES=[['ahmed','Buyer · Ahmed'],['sara','Buyer · Sara'],['usman','Seller · Usman'],['new','New user'],['admin','Admin'],['kit','Components']];
+const me=()=>S.users[UI.as];
+const scr=()=>(UI.stack[UI.as]||[]).at(-1)||{v:UI.tab[UI.as]||'home'};
+const go=(v,p={})=>{(UI.stack[UI.as]??=[]).push({v,...p});UI.sheet=null;UI.err=null};
+const back=()=>{(UI.stack[UI.as]??=[]).pop();UI.sheet=null;UI.err=null};
+/* ================= chat contact filter (spec 9.6) ================= */
+function contactBlock(text){
+  const words={zero:0,sifar:0,one:1,aik:1,ek:1,two:2,do:2,three:3,teen:3,four:4,char:4,chaar:4,five:5,panch:5,paanch:5,six:6,chay:6,chhe:6,seven:7,saat:7,eight:8,aath:8,nine:9,nau:9};
+  let t=text.toLowerCase().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/o(?=\d)|(?<=\d)o/g,'0');
+  t=t.replace(/\b(zero|sifar|one|aik|ek|two|three|teen|four|chaar|char|five|paanch|panch|six|chhe|chay|seven|saat|eight|aath|nine|nau)\b/g,w=>words[w]);
+  t=t.replace(/(\d)[\s.\-()]+(?=\d)/g,'$1');
+  const priceCtx=/\b(rs|pkr|lakh|crore)\b|\d\s?k\b/.test(text.toLowerCase());
+  if(/(?:\+?92|0)?3\d{9}/.test(t))return'phone number';
+  if(!priceCtx&&/\d{7,}/.test(t))return'long number';
+  if(/[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\]|\sat\s)\s*[a-z0-9-]+\s*(?:\.|\(dot\)|\sdot\s)\s*[a-z]{2,}/.test(t))return'email';
+  if(/(?:https?:\/\/|www\.)\S+/.test(t)||/\b[a-z0-9-]+\.(?:com|pk|net|org|io|me|ly|link|app)\b/.test(t))return'link';
+  if(/wa\.me|whats\s?app|watsapp|telegram|t\.me|signal|\bimo\b/.test(t))return'messaging app';
+  if(/jazz\s?cash|easy\s?paisa|nayapay|sadapay|iban|account\s?(?:no|number)|bank\s?transfer/.test(t))return'outside payment';
+  return null}
+
+/* ================= phone views ================= */
+const myDep=(lot,u=UI.as)=>S.deposits[lot.id+':'+u]?.status;
+const statusChip=s=>({LIVE:chip('Live','pos'),SCHEDULED:chip('Scheduled','info'),PAUSED:chip('Paused','info'),ENDED_SOLD:chip('Sold','off'),SOLD:chip('Sold','off'),ENDED_RESERVE_NOT_MET:chip('Reserve not met','warn'),ENDED_NO_BIDS:chip('No bids','off'),UNSOLD:chip('Unsold','off'),WITHDRAWN:chip('Withdrawn','off'),
+  AWAITING_PAYMENT:chip('To pay','warn'),PAID_HELD:chip('Paid · held','pos'),HANDED_OVER:chip('Inspecting','info'),COMPLETED:chip('Completed','pos'),DISPUTED:chip('Disputed','neg'),RETURN_REQUESTED:chip('Return','info'),REFUNDED:chip('Refunded','off'),DEFAULTED:chip('Defaulted','neg'),CANCELLED:chip('Cancelled','off'),
+  DRAFT:chip('Draft','off'),UNDER_REVIEW:chip('In review','warn'),CHANGES_REQUESTED:chip('Changes requested','warn'),APPROVED:chip('Approved','pos'),REJECTED:chip('Rejected','neg'),IN_AUCTION:chip('In auction','info')}[s]||chip(s));
+const bar=(t,title,backBtn=true,right='')=>`<div class="ab">${backBtn?`<button class="ib" data-a="back" aria-label="Back">${ic('back',22)}</button>`:'<span style="width:44px"></span>'}<h1>${title}</h1>${right||'<span style="width:44px"></span>'}</div>`;
+function lotCard(lot){const live=lot.status==='LIVE'||lot.status==='PAUSED';const t=live?lot.endAt:lot.startAt;
+  return`<button class="lot" data-a="open-lot" data-id="${lot.id}"><div class="row">${thumbOf(S.listings[lot.listingId],84,64)||`<div class="photo" style="width:84px;height:64px">${CATS[lot.cat].name}</div>`}
+  <div style="flex:1"><div class="d b" style="font-size:15px;line-height:1.25">${esc(lot.title)}</div><div class="xs mut">${esc(lot.meta)}</div><div class="row" style="gap:6px;margin-top:4px">${statusChip(lot.status)}${lot.leaderId===UI.as&&live?chip('Leading','pos'):''}</div></div></div>
+  <div class="row sb"><div><div class="xs mut">${lot.price?'Current bid':'Starting price'}</div><div class="d b" style="font-size:19px">${fmt(lot.price??lot.start)}</div></div>
+  <div style="text-align:right"><div class="xs mut">${live?'Ends in':lot.status==='SCHEDULED'?'Starts in':'Ended'}</div><div class="d b" style="font-size:17px" ${live||lot.status==='SCHEDULED'?`data-cd="${t}"`:''}>${live||lot.status==='SCHEDULED'?left(t):clk(lot.closedAt||lot.endAt)}</div></div></div></button>`}
+
+function vHome(){const lots=Object.values(S.lots);const live=lots.filter(l=>['LIVE','PAUSED'].includes(l.status)),soon=lots.filter(l=>l.status==='SCHEDULED').sort((a,b)=>a.startAt-b.startAt);
+  const unread=S.notifs.filter(n=>n.userId===UI.as&&!n.read).length;
+  return bar(0,'Nilami',false,`<button class="ib" data-a="go" data-v="notifs" aria-label="Notifications${unread?', '+unread+' unread':''}">${ic('bell',22)}${unread?`<span class="chip pos" style="position:absolute;margin:-18px 0 0 22px;padding:0 5px">${unread>99?'99+':unread}</span>`:''}</button>`)+
+  `<div class="pad"><div class="row sb"><span class="ov">Live now</span><span class="live"><span class="dot"></span>${live.length} lot${live.length===1?'':'s'}</span></div>
+  ${live.map(lotCard).join('')||'<div class="card mut sm">Nothing live right now. The next lot opens soon.</div>'}
+  <div class="row sb" style="margin-top:6px"><span class="ov">Starting soon</span></div>${soon.map(lotCard).join('')||'<div class="card mut sm">No scheduled lots. Admin can create an event.</div>'}</div>`}
+
+function vLot(p){const lot=S.lots[p.id],dep=myDep(lot),isSeller=lot.sellerId===UI.as,w=S.watch[UI.as+':'+lot.id];const live=['LIVE','PAUSED'].includes(lot.status);
+  let act='';
+  if(isSeller)act=`<div class="card sm mut">This is your lot. You can watch it, but you can't bid on it.</div>`;
+  else if(['LIVE','PAUSED','SCHEDULED'].includes(lot.status)){
+    act=dep==='HELD'?`<button class="btn" data-a="go" data-v="live" data-id="${lot.id}" ${lot.status==='SCHEDULED'?'disabled':''}>${lot.status==='SCHEDULED'?'Live room opens at start':'Enter live room'}</button>`
+      :dep==='PENDING'?`<button class="btn sec" disabled>Confirming deposit…</button>`
+      :`<button class="btn" data-a="sheet" data-s="deposit" data-id="${lot.id}">Pay deposit ${fmt(lot.deposit)}</button>`}
+  return bar(0,'Lot '+lot.lotNo,true,`<button class="ib" data-a="watch" data-id="${lot.id}" aria-label="${w?'Unwatch':'Watch'}" aria-pressed="${!!w}" style="color:${w?'var(--br)':'var(--ink)'}">${ic('eye',22)}</button>`)+
+  `${gallery(S.listings[lot.listingId])}<div class="pad">
+  <div><div class="ov">${CATS[lot.cat].name} · ${esc(S.events[lot.eventId]?.title||'')}</div><h2 class="d" style="margin:4px 0;font-size:22px;line-height:1.2">${esc(lot.title)}</h2>
+  <div class="row wrap" style="gap:6px">${chip('Verified seller','pos')}${chip('Ownership checked','pos')}${statusChip(lot.status)}</div></div>
+  <div class="card"><div class="row sb"><div><div class="xs mut">${lot.price?'Current bid':'Starting price'}</div><div class="d b" style="font-size:26px">${fmt(lot.price??lot.start)}</div></div>
+  <div style="text-align:right"><div class="xs mut">${live?'Ends in':'Starts in'}</div><div class="d b" style="font-size:20px" data-cd="${live?lot.endAt:lot.startAt}">${left(live?lot.endAt:lot.startAt)}</div></div></div>
+  <div class="row wrap sm mut">${lot.reserve?(lot.price>=lot.reserve?chip('Reserve met','pos'):chip('Has a reserve','off')):chip('No reserve','off')} Deposit ${fmt(lot.deposit)} · refundable · ${lot.bidCount} bids</div></div>
+  <div class="sm mut">${esc(lot.meta)}</div>
+  ${!isSeller?`<div class="row"><button class="btn sec sm" data-a="chat-open" data-id="${lot.listingId}" style="flex:1">${ic('chat',18)}Chat with seller</button></div>`:''}
+  </div><div class="bar">${act||`<button class="btn sec" disabled>${lot.status.replace(/_/g,' ').toLowerCase()}</button>`}</div>`}
+
+function vLive(p){const lot=S.lots[p.id],u=UI.as,lead=lot.leaderId===u,inc=minInc(lot.price??lot.start,lot.incs),next=lot.price?lot.price+inc:lot.start;
+  const mine=S.bids.filter(b=>b.lotId===lot.id&&b.userId===u),outbid=!lead&&mine.length>0,paused=lot.status==='PAUSED',ended=!['LIVE','PAUSED'].includes(lot.status);
+  const pos=ended?(lead?`<div class="panel pos">${ic('trophy')}<div><div class="b">You won</div><div class="sm">Pay within 24 hours from Activity.</div></div></div>`:`<div class="panel off">${ic('clock')}<div><div class="b">Lot ended</div><div class="sm">${statusChip(lot.status)}</div></div></div>`)
+   :paused?`<div class="panel info">${ic('pause')}<div><div class="b">Auction paused — your time is protected</div><div class="sm">It resumes with at least 5 minutes left. Bids are off until then.</div></div></div>`
+   :lead?`<div class="panel pos">${ic('trophy')}<div><div class="b">You're the highest bidder</div><div class="sm">Your max ${fmt(lot.leaderMax)} is hidden. We bid for you up to it.</div></div></div>`
+   :outbid?`<div class="panel warn">${ic('alert')}<div><div class="b">You've been outbid</div><div class="sm">Bid ${fmt(next)} or more to lead again, or set a maximum.</div></div></div>`:'';
+  const hist=S.bids.filter(b=>b.lotId===lot.id).slice(-6).reverse().map(b=>`<div class="li sm"><div class="row" style="gap:6px"><span class="${b.userId===u?'b':''}">${aliasOf(lot,b.userId)}</span>${b.userId===u?chip('You','pos'):''}${b.type==='PROXY_AUTO'?'<span class="xs mut">auto</span>':''}</div><div class="row"><span class="d b">${fmt(b.amount,false)}</span><span class="xs mut" style="width:62px;text-align:right">${new Date(b.at).toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi'})}</span></div></div>`).join('');
+  const q=[next,next+inc,next+inc*4];
+  return bar(0,`<div class="ov">${CATS[lot.cat].name} · Lot ${lot.lotNo}</div><div class="live" style="justify-content:center;color:${paused?'var(--in)':ended?'var(--mut)':'var(--br)'}"><span class="dot"></span>${paused?'Paused':ended?'Ended':'Live'}</div>`)+
+  `<div class="pad"><div class="d b" style="font-size:19px;line-height:1.2">${esc(lot.title)}</div>
+  <div class="card"><div class="row sb" style="align-items:flex-start"><div><div class="xs mut">Current bid</div><div class="price">${fmt(lot.price??lot.start,false)}<span class="sm mut"> PKR</span></div></div>
+  <div style="text-align:right"><div class="xs mut">Ends in</div><div class="d b" style="font-size:26px" ${ended||paused?'':`data-cd="${lot.endAt}"`}>${ended?'00:00':paused?left(now()+lot.pausedRem):left(lot.endAt)}</div></div></div>
+  <div class="row wrap xs mut" style="gap:12px">${lot.reserve?(lot.price>=lot.reserve?'<span class="b" style="color:var(--br)">✓ Reserve met</span>':'<span>Reserve not met yet</span>'):'<span>No reserve</span>'}<span>${lot.bidCount} bids</span><span>${Object.keys(lot.aliases).length} bidders</span>${lot.extCount?`<span class="b" style="color:var(--wa)">Extended ${lot.extCount}×</span>`:''}</div></div>
+  ${pos}${UI.err?`<div class="panel neg" role="alert">${ic('alert')}<div class="sm b">${esc(UI.err)}</div></div>`:''}
+  <div class="card" style="gap:0;padding:4px 14px"><div class="row sb" style="height:34px"><span class="b sm">Recent bids</span><span class="xs mut">Last-2-min bids add time</span></div>${hist||'<div class="sm mut" style="padding:8px 0">No bids yet.</div>'}</div>
+  <div class="row xs mut">${ic('lock',13)} Deposit ${fmt(lot.deposit)} held · refunded if you don't win</div></div>
+  ${ended?'':`<div class="bar">${paused?`<button class="btn sec" disabled>${ic('pause',18)}Bidding paused</button>`:lead?`<div class="row sb xs mut"><span>Next bid from others: ${fmt(next)}</span><span>Step ${fmt(inc)}</span></div><button class="btn" data-a="sheet" data-s="proxy" data-id="${lot.id}">Raise my max</button>`
+    :`<div class="row sb xs mut"><span>Quick bid</span><button class="b" style="border:0;background:none;color:var(--br)" data-a="sheet" data-s="custom" data-id="${lot.id}">Custom amount</button></div><div class="row" style="gap:8px">${q.map(a=>{const fl=UI.inflight&&UI.inflight.amt===a,dis=!!UI.inflight||offline()||UI.sync>Date.now();return`<button class="qb" data-a="bid" data-id="${lot.id}" data-amt="${a}" ${dis?'disabled':''} ${fl?'aria-busy="true"':''} style="${dis&&!fl?'opacity:.45':''}">${fl?spin(16):fmt(a,false)}</button>`}).join('')}</div><button class="btn sec" data-a="sheet" data-s="proxy" data-id="${lot.id}" style="min-height:42px">Set a maximum instead</button>`}</div>`}`}
+
+const myOrders=role=>Object.values(S.orders).filter(o=>(role==='buy'?o.buyerId:o.sellerId)===UI.as).sort((a,b)=>b.created-a.created);
+function vActivity(){const seg=UI.draft.actSeg||'bids',isSeller=me().roles.includes('SELLER');
+  const segs=[['bids','Bids'],['buy','Buying'],...(isSeller?[['sell','Selling']]:[])];
+  let body='';
+  if(seg==='bids'){const ids=[...new Set(S.bids.filter(b=>b.userId===UI.as).map(b=>b.lotId))];body=ids.map(id=>lotCard(S.lots[id])).join('')||'<div class="card sm mut">You haven\'t bid yet. Open a live lot, pay the deposit and bid.</div>'}
+  else{const os=myOrders(seg);const tp=os.filter(o=>o.status==='AWAITING_PAYMENT');
+    body=(seg==='buy'&&tp.length?`<div class="panel warn">${ic('alert')}<div><div class="b">${tp.length} order${tp.length>1?'s':''} to pay</div><div class="sm">Nearest deadline in <span data-cd="${Math.min(...tp.map(o=>o.payDue))}">${left(Math.min(...tp.map(o=>o.payDue)))}</span></div></div></div>`:'')+
+    os.map(o=>`<button class="lot" data-a="go" data-v="order" data-id="${o.id}"><div class="row"><div class="photo" style="width:52px;height:42px">${CATS[o.cat].name.slice(0,4)}</div><div style="flex:1"><div class="b" style="font-size:14px">${esc(o.title)}</div><div class="xs mut">${o.no} · ${fmt(o.final)}</div></div>${statusChip(o.status)}</div></button>`).join('')||'<div class="card sm mut">No orders yet.</div>'}
+  const offers=Object.values(S.lots).filter(l=>l.offer?.status==='OPEN'&&l.offer.userId===UI.as);
+  return bar(0,'Activity',false)+`<div class="pad"><div class="seg" role="group" aria-label="Activity">${segs.map(([k,t])=>`<button style="flex:1" aria-pressed="${seg===k}" data-a="seg" data-k="actSeg" data-val="${k}">${t}</button>`).join('')}</div>
+  ${offers.map(l=>`<div class="card"><div class="b">Second-chance offer</div><div class="sm">${esc(l.title)} at your bid ${fmt(l.offer.amount)}. Ends in <span data-cd="${l.offer.expires}">${left(l.offer.expires)}</span>.</div><div class="row"><button class="btn sec sm" data-a="offer" data-id="${l.id}" data-ok="0" style="flex:1">Decline</button><button class="btn sm" data-a="offer" data-id="${l.id}" data-ok="1" style="flex:1">Accept</button></div></div>`).join('')}${body}</div>`}
+
+function vOrder(p){const o=S.orders[p.id],buyer=o.buyerId===UI.as,lot=S.lots[o.lotId],ins=CATS[o.cat].inspH;
+  const steps=[['Won',o.created,true],['Paid '+fmt(o.final-o.depositApplied),o.paidAt,!!o.paidAt],['Handed over',o.handedAt,!!o.handedAt],['Inspection',o.inspEnd,o.status==='COMPLETED'],['Seller paid',o.payout?.status==='PAID'?now():null,o.payout?.status==='PAID']];
+  let act='',info='';
+  if(o.status==='AWAITING_PAYMENT'){info=buyer?`<div class="panel warn">${ic('clock')}<div><div class="b">Pay by ${clk(o.payDue)}</div><div class="sm"><span data-cd="${o.payDue}">${left(o.payDue)}</span> left. If you don't pay, the deposit is kept and the lot goes to the next bidder.</div></div></div>`:`<div class="panel info">${ic('clock')}<div class="sm">Waiting for the buyer to pay (<span data-cd="${o.payDue}">${left(o.payDue)}</span> left).</div></div>`;
+    act=buyer?`<button class="btn" data-a="sheet" data-s="pay" data-id="${o.id}" ${o.paying?'disabled':''}>${o.paying?'Confirming payment…':'Pay '+fmt(o.final-o.depositApplied)}</button>`:''}
+  if(o.status==='PAID_HELD'){info=buyer?`<div class="card" style="text-align:center"><div class="xs mut">Your handover code</div><div class="d b" style="font-size:40px;letter-spacing:.18em">${o.code}</div><div class="sm mut">Give it to the seller only after you have the item in your hands.</div></div>`
+      :`<div class="panel info">${ic('shield')}<div class="sm">The buyer paid; money is held by Nilami. Hand over the item, then enter the buyer's 6-digit code. Do not hand over before the code is verified.</div></div>
+      <div class="card"><div class="fld"><label for="code">Buyer's code</label><input id="code" inputmode="numeric" maxlength="6" placeholder="6 digits" value="${esc(UI.draft.code||'')}"></div>
+      <label class="row sm"><input type="checkbox" id="photos" ${UI.draft.photos?'checked':''}> I uploaded 2 handover photos</label>${UI.err?`<div class="sm b" style="color:var(--da)" role="alert">${esc(UI.err)}</div>`:''}
+      <div class="xs mut">${RULES.codeAttempts-o.attempts} attempts left${o.locked?' · locked, support alerted':''}</div></div>`;
+    act=buyer?'':`<button class="btn" data-a="handover" data-id="${o.id}" ${o.locked?'disabled':''}>Confirm handover</button>`}
+  if(o.status==='HANDED_OVER'){info=`<div class="panel info">${ic('shield')}<div><div class="b">${buyer?'Check the item before you accept':'Buyer is inspecting'}</div><div class="sm"><span data-cd="${o.inspEnd}">${left(o.inspEnd)}</span> left of ${ins} h. ${buyer?'No answer means the order completes automatically.':'You are paid when they accept or the time runs out.'}</div></div></div>`;
+    act=buyer?`<div class="row"><button class="btn sec" data-a="sheet" data-s="dispute" data-id="${o.id}">Report a problem</button><button class="btn" data-a="accept" data-id="${o.id}">Accept item</button></div>`:''}
+  if(o.status==='DISPUTED')info=`<div class="panel neg">${ic('alert')}<div><div class="b">Dispute open</div><div class="sm">Seller payment is frozen until support decides. Reason: ${esc(S.disputes[o.id]?.reason)}</div></div></div>`;
+  if(o.status==='COMPLETED')info=`<div class="panel pos">${ic('check')}<div><div class="b">Completed</div><div class="sm">${buyer?'Enjoy your purchase.':`Your share ${fmt(o.payout?.amount||0)} ${o.payout?.status==='PAID'?'was sent':'is being sent'} (price minus 5% commission).`}</div></div></div>`;
+  if(o.status==='REFUNDED')info=`<div class="panel off">${ic('check')}<div class="sm">Refunded in full to the buyer.</div></div>`;
+  if(o.status==='DEFAULTED')info=`<div class="panel neg">${ic('alert')}<div class="sm">Not paid in time. The deposit was kept.</div></div>`;
+  return bar(0,o.no)+`<div class="pad"><div class="row"><div class="photo" style="width:60px;height:46px">${CATS[o.cat].name.slice(0,4)}</div><div><div class="b">${esc(o.title)}</div><div class="row" style="gap:6px">${statusChip(o.status)}<span class="xs mut">${buyer?'You are buying':'You are selling'}</span></div></div></div>
+  ${info}<div class="card">${steps.map(([t,at,done])=>`<div class="tl"><i class="${done?'pos':'off'}">${done?'✓':'·'}</i><div><div class="b">${t}</div><div class="xs mut">${at?clk(at):'—'}</div></div></div>`).join('')}</div>
+  <div class="card sm">${[['Final price',fmt(o.final)],['Deposit applied',fmt(o.depositApplied)],['Paid by card',o.paidAt?fmt(o.final-o.depositApplied):'—'],...(!buyer?[['Commission 5%','− '+fmt(bps(o.final,RULES.commissionBps))]]:[])].map(([k,v])=>`<div class="row sb"><span class="mut">${k}</span><span class="b">${v}</span></div>`).join('')}</div></div>
+  ${act?`<div class="bar">${act}</div>`:''}`}
+
+function vWatch(){const ids=Object.keys(S.watch).filter(k=>k.startsWith(UI.as+':')&&S.watch[k]).map(k=>k.split(':')[1]);
+  return bar(0,'Watchlist',false)+`<div class="pad"><div class="sm mut">We remind you before each lot starts and when it goes live.</div>${ids.map(i=>lotCard(S.lots[i])).join('')||'<div class="card sm mut">Tap the eye on a lot to watch it.</div>'}</div>`}
+function vInbox(){const cs=Object.values(S.chats).filter(c=>c.buyerId===UI.as||c.sellerId===UI.as);
+  return bar(0,'Messages',false)+`<div class="pad"><div class="card" style="gap:0;padding:4px 14px">${cs.map(c=>{const l=S.listings[c.listingId],m=c.msgs.at(-1);return`<button class="li" style="border-left:0;border-right:0;border-bottom:0;background:none;width:100%;text-align:left" data-a="go" data-v="chat" data-id="${c.id}"><div class="photo" style="width:44px;height:44px">${CATS[l.cat].name.slice(0,4)}</div><div style="flex:1"><div class="b sm">${esc(l.title)}</div><div class="xs mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m?esc(m.text):'No messages'}</div></div></button>`}).join('')||'<div class="sm mut" style="padding:10px 0">No conversations. Chat from a lot page.</div>'}</div></div>`}
+function vChat(p){const c=S.chats[p.id],l=S.listings[c.listingId],other=c.buyerId===UI.as?c.sellerId:c.buyerId;
+  return bar(0,`<div>${esc(S.users[other].name)}</div><div class="xs mut" style="font-family:Inter;font-weight:400">${esc(l.title)}</div>`)+
+  `<div class="pad">${c.msgs.filter(m=>m.st==='DELIVERED'||m.from===UI.as).map(m=>{const mine=m.from===UI.as;return`<div style="display:flex;justify-content:${mine?'flex-end':'flex-start'}"><div class="bub" style="${m.st==='BLOCKED'?'background:var(--dat);color:var(--da);text-decoration:line-through':mine?'background:var(--ink);color:var(--onink)':'background:var(--card);border:1px solid var(--line)'}">${esc(m.text)}</div></div>${m.st==='BLOCKED'?`<div class="panel neg sm" role="alert">Not sent (${m.reason}). Contact details and outside payments aren't allowed. Keep the deal on Nilami so your payment is protected.</div>`:''}`}).join('')}
+  <div class="xs mut" style="text-align:center">Try sending “call me 0300 12 34 567” or “send via JazzCash”.</div></div>
+  <div class="bar"><form class="row" data-f="chat" data-id="${c.id}"><label for="msg" style="position:absolute;left:-9999px">Message</label><input id="msg" autocomplete="off" placeholder="Message" value="${esc(UI.draft.msg||'')}" style="flex:1;min-height:46px;border:1px solid var(--line2);border-radius:23px;padding:0 16px;font-size:16px;background:var(--card)"><button class="btn sm" style="border-radius:23px;min-height:46px">Send</button></form></div>`}
+
+function vProfile(){const u=me(),un=S.notifs.filter(n=>n.userId===UI.as&&!n.read).length;
+  const kycBtn=u.kyc==='APPROVED'?chip('Verified','pos'):u.kyc==='SUBMITTED'?chip('In review','warn'):chip('Not verified','off');
+  const row=(a,i,t,s,right='',extra='')=>`<button class="menu" data-a="${a}" ${extra}>${ic(i,20)}<span style="flex:1;min-width:0"><span class="sm b" style="display:block">${t}</span>${s?`<span class="xs mut">${s}</span>`:''}</span>${right}${ic('right',18)}</button>`;
+  return bar(0,'Profile',false,`<button class="ib" data-a="go" data-v="notifs" aria-label="Notifications">${ic('bell',22)}</button>`)+`<div class="pad">
+  <div class="card" style="flex-direction:row;align-items:center;gap:14px">${avatar(u,64)}<div style="flex:1;min-width:0"><div class="d b" style="font-size:20px">${esc(u.name)}</div>
+   <div class="xs mut row" style="gap:4px">${ic('pin',13)}${esc(u.city||'No city')} · since ${new Date(u.created).toLocaleDateString('en-PK',{month:'short',year:'numeric'})}</div>
+   <div class="row wrap" style="gap:6px;margin-top:6px">${u.roles.map(r=>chip(r==='SELLER'?'Seller':'Buyer',r==='SELLER'?'pos':'off')).join('')}${u.defaults?chip(u.defaults+' default','neg'):''}</div></div>
+   <button class="ib" data-a="go" data-v="editprofile" aria-label="Edit profile">${ic('edit',20)}</button></div>
+  ${u.kyc==='NONE'||u.kyc==='REJECTED'?`<div class="panel warn sm">${ic('shield',18)}<div style="flex:1">Verify your identity to bid on cars${u.roles.includes('SELLER')?' and to sell':''}.</div><button class="btn sm" style="flex:none" data-a="kyc">Verify</button></div>`:''}
+  <div class="card" style="gap:0;padding:0">
+   ${row('go','edit','Edit profile','Name, photo, city, email, language','',`data-v="editprofile"`)}
+   ${row('go','bell','Notifications',un?`${un} unread`:'All read',un?chip(String(un),'pos'):'',`data-v="notifs"`)}
+   ${row('go','globe','Notification settings','Choose what alerts you get','',`data-v="editprofile" data-id="prefs"`)}
+   ${row(u.kyc==='APPROVED'||u.kyc==='SUBMITTED'?'noop':'kyc','shield','Identity (CNIC)',u.kyc==='APPROVED'?'Cars and selling unlocked':u.kyc==='SUBMITTED'?'An admin is reviewing it':'Needed for cars and selling',kycBtn)}
+   ${row('noop','phone','Mobile number',esc(u.phone||''),chip('Verified','pos'))}
+  </div>
+  <div class="xs mut" style="text-align:center">Nilami prototype · data stays in this browser</div></div>`}
+
+function vSell(){const ls=Object.values(S.listings).filter(l=>l.sellerId===UI.as).sort((a,b)=>b.created-a.created);
+  const rd=Object.values(S.lots).filter(l=>l.sellerId===UI.as&&l.status==='ENDED_RESERVE_NOT_MET');
+  return bar(0,'Sell',false,`<button class="ib" data-a="go" data-v="newlisting" aria-label="New listing">${ic('sell',22)}</button>`)+`<div class="pad">
+  ${rd.map(l=>`<div class="card"><div class="b">Reserve not met: ${esc(l.title)}</div><div class="sm mut">Highest bid ${fmt(l.price)} vs your reserve ${fmt(l.reserve)}. Decide in <span data-cd="${l.reserveDue}">${left(l.reserveDue)}</span>.</div><div class="row"><button class="btn sec sm" style="flex:1" data-a="reserve" data-id="${l.id}" data-ok="0">Decline</button><button class="btn sm" style="flex:1" data-a="reserve" data-id="${l.id}" data-ok="1">Accept ${fmt(l.price)}</button></div></div>`).join('')}
+  <button class="btn" data-a="go" data-v="newlisting">${ic('sell',18)}New listing</button><span class="ov">My listings</span>
+  ${ls.map(l=>`<div class="lot"><div class="row">${thumbOf(l,56,44)||`<div class="photo" style="width:56px;height:44px">${CATS[l.cat].name.slice(0,4)}</div>`}<div style="flex:1"><div class="b sm">${esc(l.title)}</div><div class="xs mut">Start ${fmt(l.start)}${l.reserve?' · reserve '+fmt(l.reserve):''}</div>${l.note?`<div class="xs" style="color:var(--wa)">Reviewer: ${esc(l.note)}</div>`:''}</div>${statusChip(l.status)}</div>
+   ${l.status==='CHANGES_REQUESTED'?`<button class="btn sm sec" data-a="resubmit" data-id="${l.id}">Fix and resubmit</button>`:''}</div>`).join('')}</div>`}
+function vNewListing(){const d=UI.draft;return bar(0,'New listing')+`<form class="pad" data-f="listing">
+  <div class="fld"><label for="nl-cat">Category</label><select id="nl-cat"><option value="elec">Electronics (deposit PKR 2,000)</option><option value="auto">Automobiles (deposit PKR 50,000)</option></select></div>
+  <div class="fld"><label for="nl-title">Title</label><input id="nl-title" required value="${esc(d['nl-title']||'Sony WH-1000XM5 headphones')}"></div>
+  <div class="fld"><label for="nl-meta">Key details</label><input id="nl-meta" value="${esc(d['nl-meta']||'Black · box and invoice · 6 months old')}"></div>
+  <div class="row"><div class="fld" style="flex:1"><label for="nl-start">Starting price (PKR)</label><input id="nl-start" inputmode="numeric" value="${esc(d['nl-start']||'55000')}"></div><div class="fld" style="flex:1"><label for="nl-res">Reserve (optional)</label><input id="nl-res" inputmode="numeric" value="${esc(d['nl-res']||'')}"></div></div>
+  <label class="row sm"><input type="checkbox" id="nl-photos" ${UI.draft['nl-photos']===false?'':'checked'}> 6+ photos incl. verification photo</label><label class="row sm"><input type="checkbox" id="nl-docs" ${UI.draft['nl-docs']===false?'':'checked'}> Ownership document (invoice / registration)</label>
+  ${UI.err?`<div class="panel neg sm" role="alert">${esc(UI.err)}</div>`:''}<button class="btn">Submit for review</button><div class="xs mut">An admin reviews every listing. Approved listings go into the next event of their category.</div></form>`}
+
+const TABS_B=[['home','home','Home'],['activity','act','Activity'],['watch','eye','Watchlist'],['inbox','chat','Messages'],['profile','user','Profile']];
+const TABS_S=[['home','home','Home'],['activity','act','Activity'],['sell','sell','Sell'],['inbox','chat','Messages'],['profile','user','Profile']];
+function vSheet(){const sh=UI.sheet;if(!sh)return'';let inner='';
+  if(sh.s==='deposit'){const lot=S.lots[sh.id];inner=`<h2 class="d" style="margin:0">Security deposit</h2><div class="sm mut">${esc(lot.title)}</div><div class="price">${fmt(lot.deposit,false)}<span class="sm mut"> PKR</span></div>
+    <div class="sm">A hold on your card. Released within an hour if you lose; counts towards the price if you win; kept if you win and don't pay in 24 hours.</div>
+    <div class="fld"><label for="card">Card (Stripe test mode)</label><input id="card" value="4242 4242 4242 4242"></div><div class="xs mut">Card details go straight to Stripe in the real app. Nothing is charged here.</div>
+    ${UI.err?`<div class="panel neg sm" role="alert">${esc(UI.err)}</div>`:''}<div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="deposit" data-id="${lot.id}">Authorise ${fmt(lot.deposit)}</button></div>`}
+  if(sh.s==='pay'){const o=S.orders[sh.id];inner=`<h2 class="d" style="margin:0">Pay for ${esc(o.title)}</h2><div class="card sm">${[['Final price',fmt(o.final)],['Deposit already held','− '+fmt(o.depositApplied)],['To pay now',fmt(o.final-o.depositApplied)]].map(([k,v])=>`<div class="row sb"><span class="mut">${k}</span><span class="b">${v}</span></div>`).join('')}</div>
+    <div class="fld"><label for="card">Card (Stripe test mode)</label><input id="card" value="4000 0000 0000 0077"></div><div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="pay" data-id="${o.id}">Pay ${fmt(o.final-o.depositApplied)}</button></div>`}
+  if(sh.s==='proxy'||sh.s==='custom'){const lot=S.lots[sh.id],next=lot.price?lot.price+minInc(lot.price,lot.incs):lot.start,proxy=sh.s==='proxy';
+    const sug=lot.leaderId===UI.as?lot.leaderMax+P(100000):Math.max(next,Math.round((next*1.05)/P(1000))*P(1000));
+    inner=`<h2 class="d" style="margin:0">${proxy?'Set your maximum':'Bid an amount'}</h2><div class="sm mut">${proxy?'We bid for you, one step at a time, only as much as needed to keep you ahead, up to this amount. Nobody sees it. You can raise it, never lower it.':'Any whole-rupee amount at or above the minimum.'}</div>
+    <div class="fld"><label for="amt">${proxy?'Your maximum':'Your bid'} (PKR)</label><input id="amt" inputmode="numeric" value="${esc(UI.draft.amt??Math.round(sug/100))}"></div><div class="xs mut">Minimum ${fmt(next)}${lot.leaderId===UI.as?' · your current max '+fmt(lot.leaderMax):''}</div>
+    ${UI.confirmLarge?`<div class="panel warn sm" role="alert">That is more than 5× the current price. Press again to confirm.</div>`:''}${UI.err?`<div class="panel neg sm" role="alert">${esc(UI.err)}</div>`:''}
+    <div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="${proxy?'proxy':'custom'}" data-id="${lot.id}">${proxy?'Set maximum':'Place bid'}</button></div>`}
+  if(sh.s==='phone')inner=phoneSheet();if(sh.s==='discard')inner=discardSheet();
+  if(sh.s==='dispute'){inner=`<h2 class="d" style="margin:0">Report a problem</h2><div class="sm mut">The seller's payment is frozen while support looks into it.</div>
+    <div class="fld"><label for="reason">What went wrong?</label><select id="reason"><option>Not as described</option><option>Damaged</option><option>Missing parts</option><option>Ownership problem</option></select></div>
+    <div class="fld"><label for="desc">Describe it</label><textarea id="desc">Battery health shows 78%, listing said 91%.</textarea></div><label class="row sm"><input type="checkbox" id="ev" checked> Photo or video attached</label>
+    <div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="dispute" data-id="${sh.id}">Open dispute</button></div>`}
+  return`<div class="sheet" data-a="close-bg"><div role="dialog" aria-modal="true"><div style="width:40px;height:4px;border-radius:2px;background:var(--line2);align-self:center"></div>${inner}</div></div>`}
+function phone(){if(UI.as==='new'&&(!S.users.new||UI.ob))return vOnboard();const s=scr(),u=me();const V={home:vHome,lot:vLot,live:vLive,activity:vActivity,order:vOrder,watch:vWatch,inbox:vInbox,chat:vChat,profile:vProfile,sell:vSell,newlisting:vNewListing2,kyc:vKyc,notifs:vNotifs,notif:vNotif,editprofile:vEditProfile}[s.v];
+  const ld=UI.loading>Date.now(),SK=['lot','live','order'].includes(s.v)?skDetail:['newlisting','kyc','chat','editprofile','notif'].includes(s.v)?skForm:skList;
+  const tabs=u.roles.includes('SELLER')?TABS_S:TABS_B,root=!(UI.stack[UI.as]||[]).length,t=UI.toast;
+  return`<div class="phone" aria-label="Nilami app as ${esc(u.name)}"><div class="scr" id="scr">${netBanner()}${ld?SK():V(s)}</div>${root?`<nav class="tabs" aria-label="App">${tabs.map(([k,i,l])=>`<button data-a="tab" data-t="${k}" aria-current="${(UI.tab[UI.as]||'home')===k?'page':'false'}">${ic(i,22)}${l}</button>`).join('')}</nav>`:''}
+  ${vSheet()}${t?`<div class="toast ${t.kind}" role="status">${esc(t.text)}</div>`:''}${UI.splash>Date.now()?splash():''}</div>`}
+
+/* ================= side panel: guide + server log ================= */
+const GUIDE={new:['Create an account: enter any 03xx number, then the 6-digit code from the SMS banner. Try a wrong code to see the attempt counter.','Fill in your profile with a photo, city and language. Tick "Sell my items too" to see the seller note.','Then open Profile → Edit profile, change something and press Back to see the unsaved-changes check.'],ahmed:['Tap the bell: filter Unread, open a notification, then use its button to jump to the lot or order.','Open the live Honda City, enter the room and bid. Rival bidders answer within seconds.','Set a maximum (proxy). Watch the engine bid for you only as much as needed.','Bid in the last 2 minutes: the lot extends (soft close).','Win, then pay from Activity. Your 6-digit handover code appears.','Switch to Seller · Usman, enter that code, then come back and accept.'],
+  sara:['Profile → Verify identity: upload CNIC front, back and a selfie. Try Network → Offline mid-upload, then Retry.','Sara has an order in inspection: open Activity → Buying and accept it, or report a problem.','Try bidding on a car: Sara must verify her identity first (buyer KYC), then Admin approves it.','Phones need no KYC: pay the 2,000 deposit on the iPhone when it opens.'],
+  usman:['Sell → New listing: 4 steps with real photo upload (drag photos in, or use the sample button), then approve it as Admin.','Activity → Selling: enter the buyer\'s handover code after the buyer pays.','A lot that ends below its reserve asks you to accept or decline here.','Messages: try sending a phone number; the server blocks it.'],
+  admin:['Approve Fatima\'s KYC and her Suzuki listing.','Events: create an event from approved listings. It opens in 1 minute.','Live monitor: see hidden maxima, pause a lot and resume it.','Disputes: decide release, full refund or partial refund, and watch the ledger.','Engine tests: the spec\'s worked examples run live against the real engine.']};
+function side(){return`<aside class="side">
+  <div class="log"><h2>Try this</h2><ol class="sm" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">${(GUIDE[UI.as]||[]).map(g=>`<li>${esc(g)}</li>`).join('')}</ol></div>
+  <div class="log"><div class="row sb"><h2>Server log</h2><span class="xs mut">what the API decided</span></div>${S.audit.slice(0,14).map(a=>`<div class="ev"><span class="xs mut">${clk(a.at)}</span><div><code>${esc(a.action)}</code> <span class="xs mut">${esc(a.actor)}</span><div>${esc(a.detail)}</div></div></div>`).join('')}</div></aside>`}
+
+/* ================= admin console ================= */
+const NAV=[['Overview',[['dashboard','Dashboard']]],['Verification',[['kyc','KYC queue'],['listings','Listing queue']]],['Auctions',[['events','Events'],['monitor','Live monitor']]],['Orders and money',[['orders','Orders'],['disputes','Disputes'],['ledger','Ledger']]],['System',[['audit','Audit log'],['tests','Engine tests'],['rules','Business rules']]]];
+const tbl=(cols,rows,empty='Nothing here.')=>rows.length?`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c.endsWith(' ')?'n':''}">${c.trim()}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${cols[i].endsWith(' ')?'n':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<div class="scroll empty">${empty}</div>`;
+const sum=(acc)=>S.ledger.filter(e=>e.acc===acc).reduce((a,e)=>a+(['ESCROW','PLATFORM_REVENUE','SELLER_PAYABLE','SELLER_PAID','REFUNDS'].includes(acc)?(e.dir==='C'?e.amt:-e.amt):(e.dir==='D'?e.amt:-e.amt)),0);
+function aDashboard(){const os=Object.values(S.orders),gmv=os.filter(o=>o.status==='COMPLETED').reduce((a,o)=>a+o.final,0);
+  return`<h1>Dashboard</h1><div class="sm mut">Every number comes from the orders table and the ledger.</div><div class="kpis">
+  ${[['GMV (completed)',fmt(gmv)],['Platform revenue',fmt(sum('PLATFORM_REVENUE'))],['Escrow held',fmt(sum('ESCROW'))],['Seller paid',fmt(sum('SELLER_PAID'))],['Live lots',Object.values(S.lots).filter(l=>l.status==='LIVE').length],['Orders',os.length],['Open disputes',os.filter(o=>o.status==='DISPUTED').length],['KYC waiting',S.kyc.filter(k=>k.status==='SUBMITTED').length]].map(([k,v])=>`<div class="kpi"><span class="sm mut">${k}</span><b>${v}</b></div>`).join('')}</div>
+  <h2 class="d" style="margin:6px 0 0;font-size:17px">Ledger check</h2><div class="sm">${(()=>{const t={};S.ledger.forEach(e=>{t[e.txn]=(t[e.txn]||0)+(e.dir==='D'?e.amt:-e.amt)});const bad=Object.values(t).filter(x=>x!==0).length;return bad?`<span class="chip neg">${bad} unbalanced transactions</span>`:`<span class="chip pos">All ${Object.keys(t).length} transactions balance</span>`})()}</div>`}
+function aKyc(){return`<h1>KYC queue</h1><div class="sm mut">Oldest first. Documents open through 5-minute signed links; every view is logged.</div>`+tbl(['Applicant','Purpose','CNIC','Submitted','Status','Action'],S.kyc.map(k=>[`<b>${esc(S.users[k.userId].name)}</b>${k.images?`<div class="strip" style="margin-top:6px">${k.images.map(i=>`<img src="${i.thumb}" alt="${esc(i.angle)}" title="${esc(i.angle)} · view logged" style="width:54px;height:40px;filter:blur(1.5px)">`).join('')}</div>`:''}`,k.purpose,`<code>${k.cnic}</code>`,clk(k.at),statusChip(k.status==='SUBMITTED'?'UNDER_REVIEW':k.status),k.status==='SUBMITTED'?`<div class="row" style="gap:6px"><button class="btn sm dan" data-a="kyc-dec" data-id="${k.id}" data-ok="0">Reject</button><button class="btn sm br" data-a="kyc-dec" data-id="${k.id}" data-ok="1">Approve</button></div>`:'—']))}
+function aListings(){const ls=Object.values(S.listings).filter(l=>['UNDER_REVIEW','CHANGES_REQUESTED','APPROVED','REJECTED'].includes(l.status)).sort((a,b)=>(a.status==='UNDER_REVIEW'?0:1)-(b.status==='UNDER_REVIEW'?0:1));
+  return`<h1>Listing queue</h1><div class="sm mut">Check photos by angle, the verification photo, and that the ownership document name matches the seller's KYC.</div>`+tbl(['Listing','Seller','Seller KYC','Start / reserve ','Status','Action'],ls.map(l=>[`<b>${esc(l.title)}</b><div class="xs mut">${CATS[l.cat].name} · ${l.photos} photos</div>${l.images?`<div class="strip" style="margin-top:6px">${l.images.map(i=>`<img src="${i.thumb}" alt="${esc(i.angle)}" title="${esc(i.angle)}" style="width:48px;height:36px">`).join('')}</div>`:''}`,esc(S.users[l.sellerId].name),statusChip(S.users[l.sellerId].kyc==='APPROVED'?'APPROVED':'UNDER_REVIEW'),`${fmt(l.start)}<div class="xs mut">${l.reserve?fmt(l.reserve):'—'}</div>`,statusChip(l.status),
+   l.status==='UNDER_REVIEW'?`<div class="row wrap" style="gap:6px"><button class="btn sm sec" data-a="lst-dec" data-id="${l.id}" data-d="CHANGES_REQUESTED">Request changes</button><button class="btn sm dan" data-a="lst-dec" data-id="${l.id}" data-d="REJECTED">Reject</button><button class="btn sm br" data-a="lst-dec" data-id="${l.id}" data-d="APPROVED">Approve</button></div>`:'—']))}
+function aEvents(){const ap=Object.values(S.listings).filter(l=>l.status==='APPROVED'&&S.users[l.sellerId].payouts);
+  return`<h1>Events</h1>`+tbl(['Event','Category','Lots','Status'],Object.values(S.events).map(e=>[`<b>${esc(e.title)}</b>`,CATS[e.cat].name,Object.values(S.lots).filter(l=>l.eventId===e.id).length,chip(e.status,e.status==='LIVE'?'pos':'info')]))+
+  `<div class="card"><h2 class="d" style="margin:0;font-size:17px">New event</h2><div class="sm mut">Only approved listings whose seller has payouts on can be added (spec 1.6). For the demo the event starts in 1 minute (the real rule is at least 24 hours ahead) and lots run 30 minutes, ending 60 seconds apart.</div>
+  <div class="fld"><label for="ev-title">Title</label><input id="ev-title" value="${esc(UI.draft['ev-title']||'Weekend Mix')}"></div>
+  <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px"><legend class="b sm" style="margin-bottom:6px">Approved listings</legend>${ap.map(l=>`<label class="row sm"><input type="checkbox" name="evl" value="${l.id}" checked> ${esc(l.title)} · ${CATS[l.cat].name}</label>`).join('')||'<span class="sm mut">No approved listings. Approve one in the listing queue first.</span>'}</fieldset>
+  <button class="btn" data-a="ev-create" ${ap.length?'':'disabled'} style="flex:none;align-self:flex-start">Create and publish</button></div>`}
+function aMonitor(){const ls=Object.values(S.lots).filter(l=>['LIVE','PAUSED','SCHEDULED'].includes(l.status));
+  return`<h1>Live monitor</h1><div class="sm mut">Admins see hidden maxima and real users behind aliases. Pausing protects bidders' time.</div>`+tbl(['Lot','Price ','Reserve','Leader (hidden max)','Ends','Status','Action'],ls.map(l=>[`<b>${esc(l.title)}</b>`,l.price?fmt(l.price):'—',l.reserve?(l.price>=l.reserve?chip('Met','pos'):fmt(l.reserve)):'None',l.leaderId?`${esc(S.users[l.leaderId].name)} · ${fmt(l.leaderMax)}`:'—',l.status==='LIVE'?`<span data-cd="${l.endAt}">${left(l.endAt)}</span>`:l.status==='PAUSED'?left(now()+l.pausedRem):`starts <span data-cd="${l.startAt}">${left(l.startAt)}</span>`,statusChip(l.status),
+   l.status==='LIVE'?`<button class="btn sm sec" data-a="pause" data-id="${l.id}">${ic('pause',15)}Pause</button>`:l.status==='PAUSED'?`<button class="btn sm br" data-a="resume" data-id="${l.id}">Resume</button>`:'—']),'No live or scheduled lots.')+
+  `<h2 class="d" style="margin:6px 0 0;font-size:17px">Bid log (latest)</h2>`+tbl(['Lot','Bidder','Real user','Type','Amount ','Status'],S.bids.slice(-10).reverse().map(b=>{const l=S.lots[b.lotId];return[esc(l.title),aliasOf(l,b.userId),esc(S.users[b.userId].name),b.type==='PROXY_AUTO'?'Proxy auto':'Manual',fmt(b.amount),chip(b.status,b.status==='LEADING'?'pos':'off')]}))}
+function aOrders(){return`<h1>Orders</h1>`+tbl(['Order','Item','Buyer → seller','Final ','Status','Deadline'],Object.values(S.orders).sort((a,b)=>b.created-a.created).map(o=>[`<code>${o.no}</code>`,esc(o.title),`${esc(S.users[o.buyerId].name)} → ${esc(S.users[o.sellerId].name)}`,fmt(o.final),statusChip(o.status),o.status==='AWAITING_PAYMENT'?`pay in <span data-cd="${o.payDue}">${left(o.payDue)}</span> <button class="btn sm sec" data-a="force-default" data-id="${o.id}">Skip to deadline</button>`:o.status==='HANDED_OVER'?`inspect <span data-cd="${o.inspEnd}">${left(o.inspEnd)}</span> <button class="btn sm sec" data-a="force-inspect" data-id="${o.id}">Skip to end</button>`:'—']))}
+function aDisputes(){const ds=Object.values(S.disputes);return`<h1>Disputes</h1><div class="sm mut">Every decision needs a written reason. Money moves only after the decision.</div>`+
+  (ds.map(d=>{const o=S.orders[d.orderId];return`<div class="card"><div class="row sb wrap"><div><b>${esc(o.title)}</b> <code>${o.no}</code></div>${statusChip(o.status)}</div><div class="sm"><b>${esc(d.reason)}:</b> ${esc(d.desc)}</div>
+  ${o.status==='DISPUTED'?`<div class="row wrap"><div class="fld" style="flex:1 1 200px"><label for="pr-${o.id}">Partial refund (PKR)</label><input id="pr-${o.id}" inputmode="numeric" value="${esc(UI.draft['pr-'+o.id]??Math.round(o.final*0.2/100))}"></div><div class="fld" style="flex:2 1 260px"><label for="rs-${o.id}">Written reason</label><input id="rs-${o.id}" value="${esc(UI.draft['rs-'+o.id]??'Battery below listing; refund for replacement.')}"></div></div>
+  <div class="row wrap"><button class="btn sm sec" data-a="dsp" data-id="${o.id}" data-d="release">Release to seller</button><button class="btn sm dan" data-a="dsp" data-id="${o.id}" data-d="refund">Full refund</button><button class="btn sm" data-a="dsp" data-id="${o.id}" data-d="partial">Partial refund</button></div>`:`<div class="sm mut">Decided: ${esc(d.decision)} · ${esc(d.note||'')}</div>`}</div>`}).join(''))||'<div class="scroll empty">No disputes. Open one as a buyer from an order in inspection.</div>'}
+function aLedger(){const accs=['BUYER_CARD','ESCROW','PLATFORM_REVENUE','SELLER_PAYABLE','SELLER_PAID','REFUNDS'];
+  return`<h1>Ledger</h1><div class="sm mut">Double-entry and append-only: every transaction's debits equal its credits.</div><div class="kpis">${accs.map(a=>`<div class="kpi"><span class="xs mut">${a}</span><b style="font-size:19px">${fmt(sum(a))}</b></div>`).join('')}</div>`+
+  tbl(['Time','Type','Account','Order','Debit ','Credit '],S.ledger.slice(-30).reverse().map(e=>[clk(e.at),`<code>${e.type}</code>`,e.acc,e.orderId?'NLM-'+e.orderId.toUpperCase():'—',e.dir==='D'?fmt(e.amt):'',e.dir==='C'?fmt(e.amt):'']))}
+function aAudit(){return`<h1>Audit log</h1>`+tbl(['Time','Actor','Action','Detail'],S.audit.slice(0,60).map(a=>[clk(a.at),a.actor,`<code>${esc(a.action)}</code>`,`<span class="w">${esc(a.detail)}</span>`]))}
+function aRules(){return`<h1>Business rules</h1><div class="sm mut">Defaults from spec 1.4–1.5 used by this prototype (editable in the real admin).</div>`+tbl(['Rule','Value'],[['Commission','5% (500 bps), on completed orders only'],['Soft close','bid in last 120 s → end = bid time + 120 s, max 30 min total'],['Payment deadline','24 hours'],['Handover deadline','7 days; 5 wrong codes lock it'],['Inspection','Automobiles 48 h, Electronics 24 h'],['Deposits','Automobiles PKR 50,000, Electronics PKR 2,000'],['Unpaid wins before bids are blocked','3'],['Large-bid confirmation','above 5× current price (EC-06)']].map(r=>[`<b>${r[0]}</b>`,r[1]]))+
+  tbl(['Price from','Up to','Minimum increment '],INCS.map(b=>[fmt(b.from),b.to?fmt(b.to):'and above',fmt(b.inc)]))}
+function aTests(){const res=runGolden();return`<h1>Engine tests</h1><div class="sm mut">Spec 7.4 worked examples, run live against the same <code>applyBid</code> the app uses. Lot: start PKR 40,00,000, reserve 42,00,000.</div>
+  ${tbl(['#','Action','Expected price / leader','Got','Result'],res.map(r=>[r.n,esc(r.act),esc(r.exp),esc(r.got),r.ok?chip('Pass','pos'):chip('Fail','neg')]))}<div>${res.every(r=>r.ok)?chip(`All ${res.length} pass`,'pos'):chip('Failures','neg')}</div>`}
+function runGolden(){const st={status:'LIVE',endAt:Date.now()+H,start:P(4000000),reserve:P(4200000),price:null,leaderId:null,leaderMax:null,incs:INCS,softClose:RULES.softClose,totalExt:0};
+  const steps=[['Kamran sets proxy 44,00,000','K','PROXY',4400000,'42,00,000 Kamran'],['Sara bids 42,10,000','S','MANUAL',4210000,'42,20,000 Kamran'],['Bilal sets proxy 45,00,000','B','PROXY',4500000,'44,10,000 Bilal'],
+    ['Sara bids 45,00,000 (tie)','S','MANUAL',4500000,'45,00,000 Bilal'],['Sara bids 45,10,000','S','MANUAL',4510000,'45,10,000 Sara'],['Sara raises proxy to 47,00,000','S','PROXY',4700000,'45,10,000 Sara'],['Bilal bids 45,10,000','B','MANUAL',4510000,'BID_TOO_LOW min 45,20,000']];
+  const N={K:'Kamran',S:'Sara',B:'Bilal'};return steps.map(([act,u,kind,amt,exp],i)=>{let got;try{const r=applyBid(st,{userId:u,kind,amount:P(amt)},Date.now());Object.assign(st,{price:r.price,leaderId:r.leaderId,leaderMax:r.leaderMax});got=fmt(r.price,false)+' '+N[r.leaderId]}catch(e){got=e.code+(e.details.min?' min '+fmt(e.details.min,false):'')}return{n:i+1,act,exp,got,ok:got===exp}})}
+function consoleView(){const V={dashboard:aDashboard,kyc:aKyc,listings:aListings,events:aEvents,monitor:aMonitor,orders:aOrders,disputes:aDisputes,ledger:aLedger,audit:aAudit,tests:aTests,rules:aRules}[UI.admin];
+  const badge={kyc:S.kyc.filter(k=>k.status==='SUBMITTED').length,listings:Object.values(S.listings).filter(l=>l.status==='UNDER_REVIEW').length,disputes:Object.values(S.orders).filter(o=>o.status==='DISPUTED').length};
+  return`<div class="console"><nav class="nav" aria-label="Admin">${NAV.map(([g,items])=>`<div class="g">${g}</div>${items.map(([k,t])=>`<button data-a="admin" data-k="${k}" aria-current="${UI.admin===k?'page':'false'}">${t}${badge[k]?`<span class="chip warn">${badge[k]}</span>`:''}</button>`).join('')}`).join('')}</nav><section class="cmain" ${UI.loading>Date.now()?'aria-busy="true"':''}>${UI.toast?`<div class="panel ${UI.toast.kind} sm b" role="status">${esc(UI.toast.text)}</div>`:''}${UI.loading>Date.now()?`${sk('30%',28)}${sk('55%',13)}<div class="kpis">${[0,1,2,3].map(()=>`<div class="kpi">${sk('60%',12)}<div style="height:8px"></div>${sk('80%',24)}</div>`).join('')}</div>${[0,1,2,3,4,5].map(()=>sk('100%',38,6)).join('')}`:V()}</section></div>`}
+
+/* ================= render ================= */
+function render(){
+  $('#roles').innerHTML=ROLES.map(([k,t])=>`<button data-a="as" data-u="${k}" aria-pressed="${UI.as===k}">${t}</button>`).join('');
+  $('#clock').innerHTML=`<span>Clock speed</span><div class="seg">${[1,10,60].map(x=>`<button data-a="speed" data-x="${x}" aria-pressed="${S.clock.speed===x}">${x}×</button>`).join('')}</div>
+   <span>Network</span><div class="seg">${[['fast','Fast'],['slow','Slow 3G'],['offline','Offline']].map(([k,t])=>`<button data-a="net" data-n="${k}" aria-pressed="${UI.net===k}">${t}</button>`).join('')}</div>
+   <label class="row" style="gap:6px"><input type="checkbox" data-a="rivals" ${S.rivals?'checked':''}> Rival bidders</label><button class="btn sm sec" data-a="reset">Reset demo</button>`;
+  const f=document.activeElement,fid=f&&f.id,sel=f&&f.selectionStart,top=$('#scr')?.scrollTop;
+  $('#stage').innerHTML=UI.as==='kit'?componentsView():UI.as==='admin'?consoleView()+side():phone()+side();
+  if(fid){const n=document.getElementById(fid);if(n){n.focus();try{n.setSelectionRange(sel,sel)}catch(e){}}}
+  if(top&&$('#scr'))$('#scr').scrollTop=top;
+  if(UI.scrollTo&&!(UI.loading>Date.now())){const t=document.getElementById(UI.scrollTo);if(t)t.scrollIntoView({block:'start'});UI.scrollTo=null}
+  save()}
+function tick(){document.querySelectorAll('[data-cd]').forEach(n=>{n.textContent=left(+n.dataset.cd)})}
+
+/* ================= actions (each one is a call to the simulated API) ================= */
+const val=id=>document.getElementById(id)?.value??'';
+const pkrIn=id=>P(parseInt(String(val(id)).replace(/[^\d]/g,''),10)||0);
+function toast(text,kind='pos'){UI.toast={text,kind,at:Date.now()}}
+function act(a,d,ev){if(acctAct(a,d)){render();return}
+  UI.err=UI.err&&['bid','proxy','custom','handover','deposit'].includes(a)?null:UI.err;
+  switch(a){
+  case'as':UI.as=d.u;UI.sheet=null;UI.err=null;UI.toast=null;if(!['admin','kit'].includes(d.u))UI.splash=Date.now()+800;else startLoad();break;
+  case'net':{const was=UI.net;UI.net=d.n;if(was==='offline'&&d.n!=='offline'){UI.sync=Date.now()+1400;log('CLIENT','socket.reconnected','fresh lot:state requested; bid buttons frozen until it arrives')}if(d.n==='offline')log('CLIENT','socket.disconnected','offline: bidding frozen, actions refused locally');break}
+  case'nl-step':{const n=+d.n;if(n===2&&UI.nl.step===1){const t=(UI.draft['nl-title']??'Sony WH-1000XM5 headphones').trim(),st=P(+String(UI.draft['nl-start']??'55000').replace(/\D/g,'')||0),rs=UI.draft['nl-res']?P(+String(UI.draft['nl-res']).replace(/\D/g,'')):null;
+      if(!t||st<P(1000)){UI.err='Add a title and a starting price of at least PKR 1,000.';toast(UI.err,'neg');break}if(rs&&rs<st){toast('The reserve must be at least the starting price.','neg');break}}
+    UI.nl.step=n;UI.err=null;startLoad();break}
+  case'up-retry':{if(!guardNet())break;const it=upState(d.k).items[d.slot];startUpload(it,false);break}
+  case'up-remove':delete upState(d.k).items[d.slot];break;
+  case'up-demo':if(!guardNet())break;demoPhotos(d.k);return;
+  case'nl-submit':{if(!guardNet())break;const cat=UI.draft['nl-cat']||'elec',pk='ph-'+cat,dk='dc-'+cat;
+    if(me().kyc!=='APPROVED'){UI.err='Verify your identity first.';break}
+    if(busy(pk)||busy(dk)){UI.err='Wait for the uploads to finish.';break}
+    if(doneCount(pk)<6){UI.err=`Add at least 6 photos (you have ${doneCount(pk)}).`;break}
+    if(upState(pk).items['Verification']?.status!=='done'){UI.err='Add the verification photo with '+UI.nl.code+'.';break}
+    if(doneCount(dk)<DOCS[cat].length){UI.err='Upload every required ownership document.';break}
+    UI.pending=true;UI.err=null;setTimeout(()=>{const id=uid('l'),imgs=ANGLES[cat].map(a=>({angle:a,it:upState(pk).items[a]})).filter(x=>x.it?.status==='done').map(x=>({angle:x.angle,thumb:x.it.thumb}));
+      S.listings[id]={id,sellerId:UI.as,cat,title:(UI.draft['nl-title']??'Sony WH-1000XM5 headphones').trim(),meta:UI.draft['nl-meta']??'Black · box and invoice · 6 months old',start:P(+String(UI.draft['nl-start']??'55000').replace(/\D/g,'')),reserve:UI.draft['nl-res']?P(+String(UI.draft['nl-res']).replace(/\D/g,'')):null,status:'DRAFT',photos:imgs.length,images:imgs,docs:true,code:UI.nl.code,created:now()};
+      move('listing',S.listings[id],'UNDER_REVIEW');log('USER','listing.submitted',`${S.listings[id].title}: ${imgs.length} photos + ${DOCS[cat].length} private document(s) → UNDER_REVIEW`);
+      delete UI.up[pk];delete UI.up[dk];UI.nl={step:1};UI.pending=false;back();toast('Submitted for review','info');render()},lat());break}
+  case'kyc-submit':{if(!guardNet())break;const k='kyc-'+UI.as,c=(UI.draft.cnic||'').trim();if(!/^\d{5}-?\d{7}-?\d$/.test(c)){UI.err='Enter your 13-digit CNIC number, e.g. 35202-1234567-1.';break}
+    UI.pending=true;UI.err=null;setTimeout(()=>{S.kyc.push({id:uid('k'),userId:UI.as,purpose:'BUYER',cnic:'•••••-•••••••-'+c.slice(-1),status:'SUBMITTED',at:now(),images:KYCDOCS.map(a=>({angle:a,thumb:upState(k).items[a].thumb}))});me().kyc='SUBMITTED';
+      log('USER','kyc.submitted',`${me().name}: 3 photos to private storage, CNIC encrypted (only last digit shown)`);delete UI.up[k];UI.pending=false;back();toast('Submitted. An admin reviews it.','info');render()},lat());break}
+  case'speed':setSpeed(+d.x);break;
+  case'reset':try{localStorage.removeItem(KEY)}catch(e){}seed();UI.ob=null;UI.nf='all';UI.ps=null;UI.stack={};UI.tab={};UI.sheet=null;UI.draft={};UI.up={};UI.nl={step:1};UI.net='fast';UI.splash=Date.now()+1200;toast('Demo reset');break;
+  case'tab':UI.tab[UI.as]=d.t;UI.stack[UI.as]=[];UI.err=null;startLoad();break;
+  case'back':if(scr().v==='editprofile'){if(epDirty()&&!UI.pending){UI.sheet={s:'discard'};break}Object.keys(UI.draft).filter(k=>k.startsWith('ep-')).forEach(k=>delete UI.draft[k])}back();startLoad();break;
+  case'go':go(d.v,{id:d.id});if(d.v==='editprofile')UI.scrollTo=d.id||null;startLoad();break;
+  case'noop':break;
+  case'open-lot':{const l=S.lots[d.id];go(['LIVE','PAUSED'].includes(l.status)&&myDep(l)==='HELD'?'live':'lot',{id:d.id});startLoad();break}
+  case'sheet':UI.sheet={s:d.s,id:d.id};UI.ps=null;UI.err=null;UI.confirmLarge=false;delete UI.draft.amt;delete UI.draft.card;break;
+  case'close':UI.sheet=null;UI.err=null;break;
+  case'close-bg':if(ev.target===ev.currentTarget||ev.target.classList.contains('sheet')){UI.sheet=null;UI.err=null}else return;break;
+  case'watch':{const k=UI.as+':'+d.id;S.watch[k]=!S.watch[k];toast(S.watch[k]?'Watching — we\'ll remind you':'Removed from watchlist','off');break}
+  case'deposit':if(!guardNet())break;try{payDeposit(UI.as,d.id);UI.sheet=null;toast('Confirming with Stripe…','info')}catch(e){UI.err=msgOf(e)}break;
+  case'pay':if(!guardNet())break;try{payOrder(d.id);UI.sheet=null;toast('Confirming payment…','info')}catch(e){UI.err=msgOf(e)}break;
+  case'bid':{if(!guardNet()||UI.sync>Date.now())break;if(UI.inflight)return;UI.inflight={lot:d.id,amt:+d.amt};const key=uid('idem');log('CLIENT','bid.request',`Idempotency-Key ${key} (reused on retry, EC-27/28)`);
+    setTimeout(()=>{if(offline()){UI.inflight=null;toast('Connection lost — your bid was not sent','neg');return render()}try{placeBid(UI.as,d.id,+d.amt,'MANUAL');UI.err=null}catch(e){UI.err=msgOf(e)}UI.inflight=null;render()},lat());break}
+  case'proxy':case'custom':{if(!guardNet())break;const amt=pkrIn('amt');
+    try{placeBid(UI.as,d.id,amt,a==='proxy'?'PROXY':'MANUAL',UI.confirmLarge);UI.sheet=null;UI.err=null;UI.confirmLarge=false;toast(a==='proxy'?'Maximum set':'Bid placed')}
+    catch(e){if(e.code==='LARGE_BID_CONFIRMATION_REQUIRED'){UI.confirmLarge=true;UI.err=null}else UI.err=msgOf(e)}break}
+  case'chat-open':{const l=S.listings[d.id];let c=Object.values(S.chats).find(c=>c.listingId===l.id&&c.buyerId===UI.as);
+    if(!c){c={id:uid('c'),listingId:l.id,buyerId:UI.as,sellerId:l.sellerId,msgs:[]};S.chats[c.id]=c}go('chat',{id:c.id});break}
+  case'kyc':go('kyc');startLoad();break;
+  case'kyc-old':S.kyc.push({id:uid('k'),userId:UI.as,purpose:'BUYER',cnic:'•••••-•••••••-'+(Math.floor(Math.random()*9)+1),status:'SUBMITTED',at:now()});me().kyc='SUBMITTED';
+    log('USER','kyc.submitted',`${me().name}: CNIC front, back and selfie uploaded to private storage`);toast('Submitted. An admin reviews it.','info');break;
+  case'read-all':S.notifs.forEach(n=>{if(n.userId===UI.as)n.read=true});break;
+  case'seg':UI.draft[d.k]=d.val;break;
+  case'handover':{if(!guardNet())break;const o=S.orders[d.id],code=val('code').trim();
+    if(!document.getElementById('photos')?.checked){UI.err='Upload at least 2 handover photos first.';break}
+    if(o.locked){UI.err=MSG.HANDOVER_LOCKED;break}
+    if(code!==o.code){o.attempts++;if(o.attempts>=RULES.codeAttempts){o.locked=true;log('SYSTEM','handover.locked',`${o.no}: 5 wrong codes, support alerted`);UI.err=MSG.HANDOVER_LOCKED}else UI.err=MSG.WRONG_CODE+(RULES.codeAttempts-o.attempts);break}
+    move('order',o,'HANDED_OVER');o.handedAt=now();o.inspEnd=now()+CATS[o.cat].inspH*H;UI.draft.code='';UI.err=null;
+    log('USER','order.handover',`${o.no}: code verified (constant-time) → HANDED_OVER, inspection ${CATS[o.cat].inspH} h`);notify(o.buyerId,'Handover done, inspection started',`Check ${o.title} and accept, or report a problem.`,'info');toast('Handover confirmed');break}
+  case'accept':{const o=S.orders[d.id];try{completeOrder(o);toast('Accepted. The seller will be paid.')}catch(e){UI.err=msgOf(e)}break}
+  case'dispute':{const o=S.orders[d.id];move('order',o,'DISPUTED');S.disputes[o.id]={orderId:o.id,reason:val('reason'),desc:val('desc'),at:now()};UI.sheet=null;
+    log('USER','dispute.opened',`${o.no}: ${val('reason')} → payout frozen`);notify(o.sellerId,'Dispute opened',`${o.title}: respond within 48 hours.`,'neg');toast('Dispute opened','warn');break}
+  case'offer':{const l=S.lots[d.id],r=l.offer.userId;if(d.ok==='1'){l.offer.status='ACCEPTED';l.leaderId=r;l.price=l.offer.amount;l.runnerUp=null;sellLot(l,'SECOND_CHANCE');toast('Offer accepted — pay within 24 hours')}
+    else{l.offer.status='DECLINED';releaseDeposit(l.id,r);move('lot',l,'UNSOLD');toast('Offer declined','off')}log('USER','second_chance.respond',`${l.title}: ${l.offer.status}`);break}
+  case'reserve':{const l=S.lots[d.id],li=S.listings[l.listingId];if(d.ok==='1'){sellLot(l,'RESERVE_ACCEPTED');toast('Sold to the highest bidder')}
+    else{move('lot',l,'UNSOLD');releaseDeposit(l.id,l.leaderId);if(li.status==='IN_AUCTION'){move('listing',li,'UNSOLD');move('listing',li,'APPROVED')}toast('Declined. The listing is back in Approved.','off')}
+    log('USER','reserve.decision',`${l.title}: ${d.ok==='1'?'accepted':'declined'}`);break}
+  case'resubmit':{const l=S.listings[d.id];move('listing',l,'UNDER_REVIEW');l.note='';log('USER','listing.resubmitted',l.title);toast('Resubmitted for review','info');break}
+  case'admin':UI.admin=d.k;UI.toast=null;startLoad();break;
+  case'kyc-dec':{const k=S.kyc.find(x=>x.id===d.id),u=S.users[k.userId];k.status=d.ok==='1'?'APPROVED':'REJECTED';
+    if(k.purpose==='SELLER'){u.kyc=k.status;if(k.status==='APPROVED'){u.payouts=true;log('STRIPE','account.updated',`${u.name}: payouts_enabled (demo shortcut for Express onboarding)`)}}else u.kyc=k.status;
+    log('ADMIN','kyc.'+k.status.toLowerCase(),`${u.name} (${k.purpose}) — document views audit-logged`);notify(u.id,'Identity '+k.status.toLowerCase(),k.status==='APPROVED'?'You can continue.':'Please submit clearer photos.',k.status==='APPROVED'?'pos':'neg');toast('KYC '+k.status.toLowerCase());break}
+  case'lst-dec':{const l=S.listings[d.id];if(S.users[l.sellerId].kyc!=='APPROVED'&&d.d==='APPROVED'){toast('Approve the seller\'s KYC first (spec 1.6)','neg');break}
+    move('listing',l,d.d);if(d.d==='CHANGES_REQUESTED')l.note='Add a photo of the chassis plate.';log('ADMIN','listing.'+d.d.toLowerCase(),l.title);
+    notify(l.sellerId,'Listing '+d.d.replace('_',' ').toLowerCase(),l.title,d.d==='APPROVED'?'pos':'warn');toast('Listing '+d.d.replace('_',' ').toLowerCase());break}
+  case'ev-create':{const ids=[...document.querySelectorAll('input[name=evl]:checked')].map(x=>x.value);if(!ids.length)break;
+    const id=uid('e'),t0=now()+MIN;S.events[id]={id,title:val('ev-title')||'New event',cat:S.listings[ids[0]].cat,status:'PUBLISHED'};
+    ids.forEach((lid,i)=>{const l=S.listings[lid],lotId=uid('lt');move('listing',l,'SCHEDULED');
+      S.lots[lotId]={id:lotId,eventId:id,listingId:lid,sellerId:l.sellerId,cat:l.cat,title:l.title,meta:l.meta,status:'SCHEDULED',startAt:t0,endAt:t0+30*MIN+i*60000,start:l.start,reserve:l.reserve,price:null,leaderId:null,leaderMax:null,bidCount:0,aliases:{},totalExt:0,extCount:0,incs:INCS,softClose:RULES.softClose,deposit:CATS[l.cat].deposit,lotNo:i+1};
+      S.botMax[lotId]={bilal:Math.round(l.start*1.12/100)*100,kamran:Math.round(l.start*(l.reserve?l.reserve/l.start+0.04:1.2)/100)*100}});
+    log('ADMIN','event.published',`${S.events[id].title}: ${ids.length} lot(s), snapshot of deposit, increments and soft close`);ids.forEach(lid=>notify(S.listings[lid].sellerId,'Listing scheduled',S.listings[lid].title,'info'));toast('Event published — opens in 1 minute');break}
+  case'pause':{const l=S.lots[d.id];l.pausedRem=l.endAt-now();move('lot',l,'PAUSED');log('ADMIN','incident.pause',`${l.title}: ${Math.round(l.pausedRem/1000)} s protected`);
+    Object.keys(l.aliases).forEach(u=>notify(u,'Auction paused — your time is protected',l.title,'info'));toast('Lot paused','info');break}
+  case'resume':{const l=S.lots[d.id];l.endAt=now()+Math.max(l.pausedRem,RULES.minAfterResumeSec*1000);move('lot',l,'LIVE');log('ADMIN','incident.resume',`${l.title}: resumes with ${left(l.endAt)} left (minimum 5 min)`);
+    Object.keys(l.aliases).forEach(u=>notify(u,'Auction resumed',l.title,'pos'));toast('Lot resumed');break}
+  case'force-inspect':S.orders[d.id].inspEnd=now()-1;runJobs();toast('Inspection window ended','info');break;
+  case'force-default':S.orders[d.id].payDue=now()-1;runJobs();toast('Deadline passed','warn');break;
+  case'dsp':{const o=S.orders[d.id],ds=S.disputes[o.id],note=val('rs-'+o.id);if(!note.trim()){toast('Write a reason first','neg');break}
+    try{if(d.d==='release')completeOrder(o);
+      else if(d.d==='refund'){move('order',o,'RETURN_REQUESTED');move('order',o,'REFUNDED');const paid=o.final;ledgerPost('REFUND',[['ESCROW','D',paid],['REFUNDS','C',paid]],{orderId:o.id});
+        const l=S.lots[o.lotId];if(l.status==='ENDED_SOLD')move('lot',l,'UNSOLD');const li=S.listings[l.listingId];if(li.status==='IN_AUCTION')move('listing',li,'UNSOLD');
+        notify(o.buyerId,'Full refund',`${fmt(paid)} for ${o.title} (payment + deposit)`,'pos')}
+      else{const x=pkrIn('pr-'+o.id);if(!(x>0&&x<o.final)){toast('Partial refund must be above 0 and below the price (EC-46)','neg');break}
+        completeOrder(o,x);notify(o.buyerId,'Partial refund',`${fmt(x)} for ${o.title}`,'pos')}
+      ds.decision=d.d;ds.note=note;log('ADMIN','dispute.'+d.d,`${o.no}: ${note}`);toast('Decision saved')}catch(e){toast(msgOf(e),'neg')}break}
+  default:return}
+  render()}
+
+function submit(form){const f=form.dataset.f;
+  if(f==='ob-profile'){obSubmit();return render()}if(f==='ep'){epSave();return render()}
+  if(!guardNet())return render();
+  if(f==='chat'){const c=S.chats[form.dataset.id],text=val('msg').trim();if(!text)return;UI.draft.msg='';
+    const why=contactBlock(text);c.msgs.push({from:UI.as,text,at:now(),st:why?'BLOCKED':'DELIVERED',reason:why});
+    log('USER','chat.message',why?`BLOCKED (${why}) — not delivered`:'delivered');
+    if(!why){const other=c.buyerId===UI.as?c.sellerId:c.buyerId;setTimeout(()=>{c.msgs.push({from:other,text:other===c.sellerId?'Thanks for asking. Please keep the deal and payment on Nilami; you can request an inspection from the lot page.':'Thank you, I will check and bid.',at:now(),st:'DELIVERED'});notify(other===c.sellerId?c.buyerId:c.sellerId,'New message',S.listings[c.listingId].title,'info');render()},1800)}}
+  if(f==='listing'){const start=pkrIn('nl-start'),res=val('nl-res')?pkrIn('nl-res'):null,title=val('nl-title').trim();
+    if(me().kyc!=='APPROVED'){UI.err='Verify your identity first.';return render()}
+    if(!title||start<P(1000)){UI.err='Add a title and a starting price of at least PKR 1,000.';return render()}
+    if(res&&res<start){UI.err='The reserve must be at least the starting price.';return render()}
+    if(!document.getElementById('nl-photos').checked||!document.getElementById('nl-docs').checked){UI.err='Submission needs 6+ photos and every required ownership document (UC-11, UC-12).';return render()}
+    const id=uid('l');S.listings[id]={id,sellerId:UI.as,cat:val('nl-cat'),title,meta:val('nl-meta'),start,reserve:res,status:'DRAFT',photos:8,docs:true,created:now()};move('listing',S.listings[id],'UNDER_REVIEW');
+    log('USER','listing.submitted',`${title}: DRAFT → UNDER_REVIEW`);UI.err=null;back();toast('Submitted for review','info')}
+  render()}
+
+/* ================= network, loading states (spec 7.2, 10.2, EC-27, EC-28) ================= */
+UI.net='fast';UI.loading=0;UI.splash=Date.now()+1400;UI.sync=0;UI.inflight=null;UI.up={};UI.nl={step:1};
+const LAT={fast:420,slow:1700};
+const lat=()=>(UI.net==='slow'?LAT.slow:LAT.fast)*(.7+Math.random()*.6);
+function startLoad(){UI.loading=Date.now()+lat()}
+const offline=()=>UI.net==='offline';
+function guardNet(){if(offline()){toast("You're offline. Nothing was sent.",'neg');return false}return true}
+const spin=(s=16)=>`<span class="spin" style="width:${s}px;height:${s}px" aria-hidden="true"></span>`;
+const sk=(w,h,r=8)=>`<div class="sk" style="width:${w};height:${h}px;border-radius:${r}px"></div>`;
+function skList(){return`<div class="ab"><span style="width:44px"></span>${sk('40%',18)}<span style="width:44px"></span></div><div class="pad" aria-busy="true" aria-label="Loading">${sk('100%',44,12)}${[0,1,2].map(()=>`<div class="card"><div class="row">${sk('84px',64,10)}<div style="flex:1;display:flex;flex-direction:column;gap:8px">${sk('80%',14)}${sk('55%',11)}${sk('35%',18,6)}</div></div><div class="row sb">${sk('38%',22)}${sk('22%',22)}</div></div>`).join('')}</div>`}
+function skDetail(){return`<div class="ab"><span style="width:44px"></span>${sk('34%',18)}<span style="width:44px"></span></div><div aria-busy="true" aria-label="Loading">${sk('100%',200,0)}<div class="pad" style="margin-top:12px">${sk('40%',11)}${sk('85%',22)}<div class="row">${sk('30%',20,6)}${sk('30%',20,6)}</div><div class="card">${sk('60%',30)}${sk('90%',12)}</div>${sk('100%',12)}${sk('70%',12)}</div></div>`}
+function skForm(){return`<div class="ab"><span style="width:44px"></span>${sk('38%',18)}<span style="width:44px"></span></div><div class="pad" aria-busy="true" aria-label="Loading">${[0,1,2,3].map(()=>`${sk('30%',12)}${sk('100%',46,12)}`).join('')}</div>`}
+function splash(){return`<div class="splash" role="status" aria-label="Starting Nilami"><span class="logo" style="width:64px;height:64px;border-radius:18px;font-size:32px">N</span><div class="d b" style="font-size:30px">Nilami</div>
+  <div class="sm" style="opacity:.85">Verified auctions, protected money</div><div class="pbar" style="width:150px"><div class="pfill ind"></div></div><div class="xs" style="opacity:.75">Connecting to server…</div></div>`}
+function netBanner(){if(offline())return`<div class="net neg" role="status">${spin(14)}Offline — reconnecting… Bidding is frozen.</div>`;
+  if(UI.sync>Date.now())return`<div class="net info" role="status">${spin(14)}Back online · syncing the latest prices…</div>`;
+  if(UI.net==='slow')return`<div class="net warn" role="status">Slow connection. Set a maximum bid so you stay in.</div>`;return''}
+
+/* ================= image upload (UC-11, UC-12, UC-07; spec 11.5 media rules) ================= */
+const ANGLES={auto:['Front','Back','Left side','Right side','Interior','Odometer','Engine','Verification','Extra 1','Extra 2'],elec:['Front','Back','Screen on','Sides','Accessories','Verification','Extra 1','Extra 2','Extra 3','Extra 4']};
+const DOCS={auto:['Registration book','Token tax receipt'],elec:['Purchase invoice or box']};
+const KYCDOCS=['CNIC front','CNIC back','Selfie holding CNIC'];
+UI.upSlots={};
+const upState=k=>UI.up[k]??={items:{}};
+const doneCount=k=>Object.values(upState(k).items).filter(i=>i.status==='done').length;
+const busy=k=>Object.values(upState(k).items).some(i=>['reading','uploading'].includes(i.status));
+function tile(key,slot,i,priv){const it=upState(key).items[slot];const inp=`<input type="file" accept="image/jpeg,image/png,image/webp" data-up="${key}" data-slot="${esc(slot)}" class="vh" aria-label="Choose photo for ${esc(slot)}">`;
+  const tag=`<span class="tlab">${esc(slot)}</span>`;
+  if(!it)return`<label class="tile empty">${inp}${ic(priv?'lock':'sell',20)}${tag}</label>`;
+  const img=it.thumb?`<img src="${it.thumb}" alt="${esc(slot)} photo">`:'';
+  if(it.status==='reading')return`<div class="tile">${img}<div class="tov">${spin(18)}<span>Preparing…</span></div>${tag}</div>`;
+  if(it.status==='uploading')return`<div class="tile">${img}<div class="tov"><span data-progl="${it.id}">${Math.round(it.progress*100)}%</span><div class="pbar"><div class="pfill" data-prog="${it.id}" style="width:${it.progress*100}%"></div></div></div>${tag}</div>`;
+  if(it.status==='failed')return`<div class="tile bad">${img}<div class="tov"><span>${esc(it.error)}</span><button class="btn sm" data-a="up-retry" data-k="${key}" data-slot="${esc(slot)}" style="min-height:30px;padding:0 10px">Retry</button></div>${tag}</div>`;
+  if(it.status==='rejected')return`<label class="tile bad">${inp}<div class="tov" style="background:none;color:var(--da)">${ic('alert',18)}<span>${esc(it.error)}</span><span class="xs">Tap to choose another</span></div>${tag}</label>`;
+  return`<div class="tile ok">${img}${i===0&&!priv?'<span class="cover">Cover</span>':''}<span class="tick">${ic('check',13)}</span><button class="rm" data-a="up-remove" data-k="${key}" data-slot="${esc(slot)}" aria-label="Remove ${esc(slot)} photo">×</button>${tag}${it.warn?`<span class="lowres">${esc(it.warn)}</span>`:''}</div>`}
+function uploader(key,slots,{priv=false,min=0,cols=4,code=null}={}){UI.upSlots[key]=slots;const n=doneCount(key);
+  return`<div class="up"><div class="row sb"><span class="b sm">${priv?ic('lock',14)+' Private files':'Photos'} · ${n} of ${min||slots.length}${min?' needed':''}</span>${busy(key)?`<span class="xs mut row" style="gap:6px">${spin(12)}Uploading…</span>`:''}</div>
+  <label class="drop" data-drop="${key}"><input type="file" multiple accept="image/jpeg,image/png,image/webp" data-up="${key}" data-slot="*" class="vh">${ic('sell',22)}<span class="b sm">${priv?'Add documents':'Add photos'}</span><span class="xs mut">Drag and drop or tap · JPG, PNG, WebP · up to 10 MB each</span></label>
+  <div class="tiles" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${slots.map((s,i)=>tile(key,s,i,priv)).join('')}</div>
+  ${code?`<div class="panel info sm">${ic('shield',18)}<div><b>Verification photo:</b> photograph the item next to a paper with <b>${code}</b> and today's date. It proves you have it.</div></div>`:''}
+  <div class="xs mut">${priv?'Stored privately. Only verification staff can open them, through 5-minute links; every view is logged.':'Resized to 2048 px and location data removed before upload. The first photo is the cover.'}</div></div>`}
+async function handleFiles(key,slot,files){if(!guardNet())return render();const st=upState(key),slots=UI.upSlots[key]||[];
+  for(const f of files){
+    const free=slots.find(s=>!st.items[s]||['rejected','failed'].includes(st.items[s].status));
+    const target=slot!=='*'?slot:free;if(!target){toast('All slots are full','warn');break}
+    const it={id:uid('img'),name:f.name,size:f.size,status:'reading',progress:0};st.items[target]=it;render();
+    if(/heic|heif/i.test(f.type)||/\.hei[cf]$/i.test(f.name)){it.status='rejected';it.error='HEIC not supported — choose JPG';continue}
+    if(!/^image\/(jpeg|png|webp)$/.test(f.type)){it.status='rejected';it.error='Not a JPG, PNG or WebP';continue}
+    if(f.size>10*1024*1024){it.status='rejected';it.error='Larger than 10 MB';continue}
+    try{const bmp=await createImageBitmap(f);const r=Math.min(1,2048/Math.max(bmp.width,bmp.height));
+      const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+      it.w=c.width;it.h=c.height;it.out=await new Promise(res=>c.toBlob(b=>res(b?b.size:0),'image/jpeg',.8));
+      const t=Math.min(1,300/Math.max(bmp.width,bmp.height)),c2=document.createElement('canvas');c2.width=Math.round(bmp.width*t);c2.height=Math.round(bmp.height*t);
+      c2.getContext('2d').drawImage(bmp,0,0,c2.width,c2.height);it.thumb=c2.toDataURL('image/jpeg',.72);if(Math.max(bmp.width,bmp.height)<800)it.warn='Low resolution'}
+    catch(e){it.status='rejected';it.error='Could not read this image';continue}
+    startUpload(it,Math.random()<.15)}
+  render()}
+function startUpload(it,willFail){if(offline()){it.status='failed';it.error='Offline';return}
+  it.status='uploading';it.progress=0;const step=UI.net==='slow'?.035:.12;
+  const t=setInterval(()=>{it.progress=Math.min(1,it.progress+step*(.5+Math.random()));
+    const b=document.querySelector(`[data-prog="${it.id}"]`),l=document.querySelector(`[data-progl="${it.id}"]`);if(b)b.style.width=it.progress*100+'%';if(l)l.textContent=Math.round(it.progress*100)+'%';
+    if(offline()){clearInterval(t);it.status='failed';it.error='Connection lost';render();return}
+    if(willFail&&it.progress>.55){clearInterval(t);it.status='failed';it.error='Upload failed';render();return}
+    if(it.progress>=1){clearInterval(t);it.status='done';log('USER','upload.done',`${it.name}: ${it.w}×${it.h}, ${Math.round((it.out||it.size)/1024)} KB after resize`);render()}},150)}
+function demoPhotos(key){const st=upState(key),slots=UI.upSlots[key]||[];const hue=[150,30,210,0,90,260,45,180,320,120];
+  slots.forEach((s,i)=>{if(st.items[s]?.status==='done')return;if(s.startsWith('Extra'))return;const c=document.createElement('canvas');c.width=300;c.height=225;const g=c.getContext('2d');
+    g.fillStyle=`hsl(${hue[i]} 30% 78%)`;g.fillRect(0,0,300,225);g.fillStyle=`hsl(${hue[i]} 35% 40%)`;g.beginPath();g.roundRect(40,90,220,80,22);g.fill();g.beginPath();g.arc(90,175,22,0,7);g.arc(210,175,22,0,7);g.fill();
+    g.fillStyle='#fff';g.font='600 20px Inter, sans-serif';g.fillText(s,16,32);if(s==='Verification'){g.font='700 22px monospace';g.fillText(UI.nl.code||'NLM-0000',16,64)}
+    const it={id:uid('img'),name:s+'.jpg',size:180000,w:2048,h:1536,thumb:c.toDataURL('image/jpeg',.72),status:'reading',progress:0};st.items[s]=it;startUpload(it,false)});render()}
+
+/* ================= screens using the uploader ================= */
+function vNewListing2(){const d=UI.draft,nl=UI.nl,cat=d['nl-cat']||'elec';nl.code??='NLM-'+(1000+Math.floor(Math.random()*8999));
+  const steps=['Details','Photos','Documents','Review'],head=`<div class="pad" style="gap:8px"><div class="row" style="gap:6px">${steps.map((s,i)=>`<div style="flex:1;height:4px;border-radius:2px;background:${i<nl.step?'var(--ink)':'var(--sunk)'}"></div>`).join('')}</div><div class="ov">Step ${nl.step} of 4 · ${steps[nl.step-1]}</div></div>`;
+  const pk='ph-'+cat,dk='dc-'+cat,ph=doneCount(pk),dc=doneCount(dk),verif=upState(pk).items['Verification']?.status==='done';
+  let body='',foot='';
+  if(nl.step===1){body=`<div class="fld"><label for="nl-cat">Category</label><select id="nl-cat"><option value="elec" ${cat==='elec'?'selected':''}>Electronics (deposit PKR 2,000)</option><option value="auto" ${cat==='auto'?'selected':''}>Automobiles (deposit PKR 50,000)</option></select></div>
+    <div class="fld"><label for="nl-title">Title</label><input id="nl-title" value="${esc(d['nl-title']??'Sony WH-1000XM5 headphones')}"></div>
+    <div class="fld"><label for="nl-meta">Key details</label><input id="nl-meta" value="${esc(d['nl-meta']??'Black · box and invoice · 6 months old')}"></div>
+    <div class="row"><div class="fld" style="flex:1"><label for="nl-start">Starting price (PKR)</label><input id="nl-start" inputmode="numeric" value="${esc(d['nl-start']??'55000')}"></div><div class="fld" style="flex:1"><label for="nl-res">Reserve (optional)</label><input id="nl-res" inputmode="numeric" value="${esc(d['nl-res']??'')}"></div></div>`;
+    foot=`<button class="btn" data-a="nl-step" data-n="2">Next: photos</button>`}
+  if(nl.step===2){body=uploader(pk,ANGLES[cat],{min:6,cols:4,code:nl.code})+`<button class="btn sec sm" data-a="up-demo" data-k="${pk}">Fill with sample photos (demo)</button>`;
+    foot=`<div class="row"><button class="btn sec" data-a="nl-step" data-n="1" style="flex:none;padding:0 20px">Back</button><button class="btn" data-a="nl-step" data-n="3" ${busy(pk)?'disabled':''}>${busy(pk)?spin()+' Uploading…':'Next: documents'}</button></div>`}
+  if(nl.step===3){body=uploader(dk,DOCS[cat],{priv:true,min:DOCS[cat].length,cols:2})+`<div class="panel warn sm">${ic('alert',18)}<div>The name on the ${cat==='auto'?'registration book':'invoice'} must match your verified name, or the listing is rejected.</div></div><button class="btn sec sm" data-a="up-demo" data-k="${dk}">Fill with sample documents (demo)</button>`;
+    foot=`<div class="row"><button class="btn sec" data-a="nl-step" data-n="2" style="flex:none;padding:0 20px">Back</button><button class="btn" data-a="nl-step" data-n="4" ${busy(dk)?'disabled':''}>Next: review</button></div>`}
+  if(nl.step===4){const imgs=ANGLES[cat].map(s=>upState(pk).items[s]).filter(i=>i?.status==='done');
+    body=`<div class="card"><div class="d b" style="font-size:18px">${esc(d['nl-title']??'Sony WH-1000XM5 headphones')}</div><div class="xs mut">${esc(d['nl-meta']??'')}</div>
+    <div class="row sb sm"><span class="mut">Starting price</span><b>${fmt(P(+String(d['nl-start']??'55000').replace(/\D/g,'')||0))}</b></div><div class="row sb sm"><span class="mut">Reserve</span><b>${d['nl-res']?fmt(P(+String(d['nl-res']).replace(/\D/g,''))):'None'}</b></div></div>
+    <div class="strip">${imgs.map(i=>`<img src="${i.thumb}" alt="">`).join('')||'<span class="sm mut">No photos yet</span>'}</div>
+    ${[[ph>=6,`${ph} photos (at least 6)`],[verif,'Verification photo with '+nl.code],[dc>=DOCS[cat].length,`${dc} of ${DOCS[cat].length} ownership documents`],[!busy(pk)&&!busy(dk),'All uploads finished']].map(([ok,t])=>`<div class="row sm">${ok?`<span class="chip pos" style="padding:3px">${ic('check',13)}</span>`:`<span class="chip neg" style="padding:3px">${ic('alert',13)}</span>`}${t}</div>`).join('')}
+    ${UI.err?`<div class="panel neg sm" role="alert">${esc(UI.err)}</div>`:''}`;
+    foot=`<div class="row"><button class="btn sec" data-a="nl-step" data-n="3" style="flex:none;padding:0 20px">Back</button><button class="btn" data-a="nl-submit" ${UI.pending?'disabled':''}>${UI.pending?spin()+' Submitting…':'Submit for review'}</button></div>`}
+  return bar(0,'New listing')+head+`<div class="pad">${body}</div><div class="bar">${foot}</div>`}
+function vKyc(){const k='kyc-'+UI.as,n=doneCount(k);return bar(0,'Verify identity')+`<div class="pad"><div class="sm mut">Needed to bid on cars. Takes about a day. Photos of your CNIC are stored privately.</div>
+  <div class="fld"><label for="cnic">CNIC number</label><input id="cnic" inputmode="numeric" placeholder="35202-1234567-1" value="${esc(UI.draft.cnic??'')}"></div>
+  ${uploader(k,KYCDOCS,{priv:true,min:3,cols:3})}<button class="btn sec sm" data-a="up-demo" data-k="${k}">Fill with sample photos (demo)</button>
+  <div class="card sm">${['All four corners visible','No glare on the photo or numbers','Original card, not a photocopy'].map(t=>`<div class="row">${ic('check',16)}${t}</div>`).join('')}</div>${UI.err?`<div class="panel neg sm" role="alert">${esc(UI.err)}</div>`:''}</div>
+  <div class="bar"><button class="btn" data-a="kyc-submit" ${n<3||busy(k)||UI.pending?'disabled':''}>${UI.pending?spin()+' Submitting…':n<3?`Add ${3-n} more photo${3-n>1?'s':''}`:'Submit for review'}</button></div>`}
+function gallery(l){const imgs=l?.images||[];return imgs.length?`<div class="gal">${imgs.map((i,n)=>`<figure><img src="${i.thumb}" alt="${esc(i.angle)}"><figcaption>${esc(i.angle)} · ${n+1}/${imgs.length}</figcaption></figure>`).join('')}</div>`
+  :`<div class="photo" style="height:200px;border-radius:0;margin-bottom:12px">Photo gallery · 8 photos</div>`}
+const thumbOf=(l,w,h)=>l?.images?.[0]?`<img src="${l.images[0].thumb}" alt="" style="width:${w}px;height:${h}px;object-fit:cover;border-radius:10px;flex:none">`:null;
+
+/* ================= components page ================= */
+function componentsView(){const lot=Object.values(S.lots).find(l=>l.status==='LIVE')||Object.values(S.lots)[0];
+  const sec=(t,body,note='')=>`<section class="kit"><h2>${t}</h2>${note?`<p class="xs mut" style="margin:0">${note}</p>`:''}<div class="kitb">${body}</div></section>`;
+  const fakeTile=(st)=>{const k='__kit',items=upState(k).items;const c=document.createElement('canvas');c.width=120;c.height=90;const g=c.getContext('2d');g.fillStyle='#9FCDB7';g.fillRect(0,0,120,90);g.fillStyle='#0A6B4B';g.fillRect(20,40,80,30);
+    items[st]={id:'kit-'+st,status:st==='Uploading'?'uploading':st==='Failed'?'failed':st==='Rejected'?'rejected':st==='Preparing'?'reading':'done',progress:.45,thumb:st==='Rejected'?null:c.toDataURL(),error:st==='Failed'?'Upload failed':'HEIC not supported — choose JPG'};UI.upSlots[k]=['Empty','Preparing','Uploading','Failed','Rejected','Done'];};
+  ['Preparing','Uploading','Failed','Rejected','Done'].forEach(fakeTile);delete upState('__kit').items.Empty;
+  return`<div class="kitwrap"><header class="kith"><h1 class="d">Nilami components</h1><p class="sm mut" style="margin:0">Every building block of the app and admin in each of its states, rendered by the same code the prototype uses. Tokens come from the Nilami Design System.</p></header>
+  ${sec('Buttons',`<div class="row wrap"><button class="btn" style="flex:none">Primary</button><button class="btn sec" style="flex:none">Secondary</button><button class="btn br" style="flex:none">Brand</button><button class="btn dan" style="flex:none">Destructive</button><button class="btn" disabled style="flex:none">Disabled</button><button class="btn" disabled style="flex:none">${spin()} Placing bid…</button></div>
+    <div class="row" style="gap:8px;max-width:360px"><button class="qb">45,30,000</button><button class="qb">45,40,000</button><button class="qb">45,70,000</button></div>`,'One primary action per screen, 48–52 px tall. Loading buttons keep their width and block double taps (EC-27).')}
+  ${sec('Status chips',['LIVE','SCHEDULED','PAUSED','AWAITING_PAYMENT','PAID_HELD','HANDED_OVER','COMPLETED','DISPUTED','REFUNDED','DEFAULTED','UNDER_REVIEW','CHANGES_REQUESTED','APPROVED','REJECTED','DRAFT','WITHDRAWN'].map(statusChip).join(' '),'Same colour means the same thing everywhere: green done, amber waiting, red stopped, blue informational, grey inactive.')}
+  ${sec('Panels and banners',`<div class="panel pos">${ic('trophy')}<div><div class="b">You're the highest bidder</div><div class="sm">Your max is hidden.</div></div></div><div class="panel warn">${ic('alert')}<div><div class="b">You've been outbid</div><div class="sm">Bid PKR 45,30,000 or more.</div></div></div><div class="panel neg">${ic('alert')}<div class="b sm">Not sent: contact details</div></div><div class="panel info">${ic('pause')}<div class="b sm">Auction paused — your time is protected</div></div>
+    <div class="net neg" style="position:static">${spin(14)}Offline — reconnecting… Bidding is frozen.</div><div class="net info" style="position:static">${spin(14)}Back online · syncing the latest prices…</div><div class="net warn" style="position:static">Slow connection. Set a maximum bid so you stay in.</div>`)}
+  ${sec('Inputs',`<div class="fld"><label for="k1">Phone number</label><input id="k1" value="+92 300 1234567"></div><div class="fld"><label for="k2">Your maximum (PKR)</label><input id="k2" value="47,00,000"></div>
+    <div class="fld"><label for="k3">Starting price</label><input id="k3" value="500" style="border-color:var(--da)"><span class="xs" style="color:var(--da)">At least PKR 1,000.</span></div><div class="fld"><label for="k4">Disabled</label><input id="k4" value="35202-•••••••-1" disabled></div>
+    <div class="row" style="gap:8px">${'482915'.split('').map((d,i)=>`<input aria-label="Digit ${i+1}" value="${d}" style="width:44px;height:54px;text-align:center;font:600 22px 'Space Grotesk',Inter,sans-serif;border:1px solid var(--line2);border-radius:12px;background:var(--card)">`).join('')}</div>
+    <div class="seg" style="max-width:360px"><button aria-pressed="true" style="flex:1">Bids</button><button style="flex:1">Buying</button><button style="flex:1">Selling</button></div>`)}
+  ${sec('Image upload',`<div style="max-width:420px">${uploader('__kit',['Empty','Preparing','Uploading','Failed','Rejected','Done'],{cols:3})}</div>`,'States: empty, preparing (resize and EXIF strip), uploading with progress, failed with retry, rejected with a reason, done with remove. The drop zone takes several files at once.')}
+  ${sec('Loading',`<div class="row wrap" style="align-items:flex-start;gap:16px"><div class="mini"><div class="mini-in">${splash()}</div></div><div class="mini"><div class="mini-in">${skList()}</div></div><div class="mini"><div class="mini-in">${skDetail()}</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:200px"><div class="row sm">${spin()} Spinner</div><div class="pbar" style="width:200px"><div class="pfill" style="width:62%"></div></div><div class="pbar" style="width:200px"><div class="pfill ind"></div></div><div class="sm mut">Determinate and indeterminate progress</div></div></div>`,'Splash on app start, skeletons while a screen loads (shapes match the real layout, so nothing jumps), spinners only inside buttons and tiles.')}
+  ${sec('Lot card and bid history',`<div style="max-width:360px">${lotCard(lot)}</div><div class="card" style="max-width:360px;gap:0;padding:4px 14px">${['Bidder 3|You|45,10,000','Bidder 1|auto|45,00,000','Bidder 2||45,00,000'].map(r=>{const[a,t,m]=r.split('|');return`<div class="li sm"><div class="row" style="gap:6px"><span>${a}</span>${t==='You'?chip('You','pos'):t?'<span class="xs mut">auto</span>':''}</div><span class="d b">${m}</span></div>`}).join('')}</div>`)}
+  ${sec('Toasts and sheet',`<div class="toast pos" style="position:static;max-width:340px">Deposit held · you can bid now</div><div class="toast warn" style="position:static;max-width:340px">You've been outbid</div><div class="toast neg" style="position:static;max-width:340px">You're offline. Nothing was sent.</div>
+    <div style="position:relative;width:340px;height:230px;border-radius:18px;overflow:hidden;background:var(--sunk)"><div class="sheet"><div><div style="width:40px;height:4px;border-radius:2px;background:var(--line2);align-self:center"></div><h3 class="d" style="margin:0">Set your maximum</h3><div class="sm mut">We bid for you up to this amount.</div><div class="row"><button class="btn sec">Cancel</button><button class="btn">Set maximum</button></div></div></div></div>`)}
+  ${sec('Notifications and profile',`<div class="card" style="gap:0;padding:2px 0;max-width:380px;flex:1 1 320px">${[{"id": "d1", "userId": "x", "title": "You've been outbid", "body": "Honda City 1.5 Aspire 2020: PKR 43,30,000. Bid PKR 43,40,000 or more.", "kind": "warn", "read": false}, {"id": "d2", "userId": "x", "title": "Payment received", "body": "Show your handover code to the seller only after you have the item.", "kind": "pos", "read": true}].map(n=>nRow({...n,at:now()-(n.read?26*H:4*MIN)})).join('')}</div>
+   <div class="card" style="max-width:300px;flex:1 1 260px"><div class="row" style="gap:10px">${avatar({name:'Ahmed'},56)}${avatar({name:'Sara'},40)}${avatar({name:'Usman'},28)}</div>
+   <label class="li tgl" style="border:0"><span style="flex:1" class="sm b">Bids and auctions</span><input type="checkbox" role="switch" checked><span class="sw"></span></label><label class="li tgl"><span style="flex:1" class="sm b">Messages</span><input type="checkbox" role="switch"><span class="sw"></span></label>
+   <div class="fld"><label>Mobile number</label><div class="pfx"><span>+92</span><input value="300 1234567"></div></div><input class="otpin" style="min-height:52px;border:1px solid var(--line2);border-radius:12px" value="482915" aria-label="Code"></div>`,'Unread rows are tinted with a dot and bold title; tapping marks them read and opens the detail. Avatars fall back to the first letter.')}
+  ${sec('Empty states',`<div class="card sm mut" style="max-width:340px">You haven't bid yet. Open a live lot, pay the deposit and bid.</div><div class="scroll empty" style="max-width:340px">No disputes. Open one as a buyer from an order in inspection.</div>`)}
+  </div>`}
+
+/* ================= notifications, sign-up, profile (UC-01..06, UC-47) ================= */
+ICON.mail='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
+ICON.phone='<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>';
+ICON.pin='<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
+ICON.edit='<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>';
+ICON.globe='<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>';
+ICON.right='<path d="M9 6l6 6-6 6"/>';
+ICON.trash='<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
+ICON.dot='<circle cx="12" cy="12" r="4" fill="currentColor"/>';
+ICON.cam='<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
+const CITIES=['Faisalabad','Lahore','Karachi','Islamabad','Rawalpindi','Multan','Peshawar','Quetta','Sialkot','Gujranwala','Hyderabad','Jaranwala'];
+const PREFS=[['bids','Bids and auctions','Outbid, lot starting, soft-close extensions'],['orders','Orders and payments','Wins, payment received, handover, payouts'],['msgs','Messages','New messages from buyers and sellers'],['account','Account and listings','Identity checks, listing reviews']];
+const defPrefs=()=>({bids:true,orders:true,msgs:true,account:true});
+const NCAT={bids:'Bids',orders:'Orders',account:'Account'};
+
+/* what a notification is about and where it opens (works on saved data too) */
+function nInfo(n){const txt=n.title+' '+n.body,u=n.userId;
+  const cat=/won|paid|payment|handover|order|dispute|refund|payout|lot sold|deposit kept/i.test(n.title)?'orders':/identity|listing|reserve not met|no bids/i.test(n.title)?'account':'bids';
+  let link=null;
+  if(/identity/i.test(n.title))link={v:'tab',t:'profile',label:'View profile'};
+  else if(/listing|reserve not met|no bids/i.test(n.title))link={v:'tab',t:'sell',label:'Open my listings'};
+  if(!link&&cat==='orders'){const o=Object.values(S.orders).find(o=>(o.buyerId===u||o.sellerId===u)&&txt.includes(o.title));
+    if(o)link={v:'order',id:o.id,label:o.status==='AWAITING_PAYMENT'&&o.buyerId===u?'Pay now':'View order'}}
+  if(!link){const l=Object.values(S.lots).find(l=>txt.includes(l.title));
+    if(l)link={v:'lot',id:l.id,label:['LIVE','PAUSED'].includes(l.status)?(myDep(l,u)==='HELD'?'Enter live room':'Open lot'):'View lot'}}
+  if(!link&&cat!=='account'){link={v:'gone',label:'Open'}}
+  return{cat,link}}
+const ago=t=>{const s=Math.max(0,(now()-t)/1000);return s<60?'Just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':Math.floor(s/86400)+' d ago'};
+const dayOf=t=>{const k=x=>new Date(x).toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});return k(t)===k(now())?'Today':k(t)===k(now()-86400000)?'Yesterday':'Earlier'};
+const nIcon=n=>`<span class="chip ${n.kind} nic">${ic(n.kind==='warn'||n.kind==='neg'?'alert':n.kind==='pos'?'check':n.kind==='info'?'pause':'bell',16)}</span>`;
+const myNotifs=()=>S.notifs.filter(n=>n.userId===UI.as);
+function nRow(n){return`<button class="nrow ${n.read?'':'unread'}" data-a="open-notif" data-id="${n.id}" aria-label="${n.read?'':'Unread. '}${esc(n.title)}">${nIcon(n)}
+  <span class="nbody"><span class="row sb" style="gap:8px;align-items:baseline"><span class="sm ${n.read?'':'b'} ntitle">${esc(n.title)}</span><span class="xs mut" style="flex:none">${ago(n.at)}</span></span><span class="xs mut nclamp">${esc(n.body)}</span></span>
+  ${n.read?'':`<span class="ndot" aria-hidden="true"></span>`}</button>`}
+function vNotifs(){const f=UI.nf||'all',all=myNotifs(),un=all.filter(n=>!n.read).length;
+  const list=all.filter(n=>f==='all'||(f==='unread'?!n.read:nInfo(n).cat===f));
+  const groups=['Today','Yesterday','Earlier'].map(g=>[g,list.filter(n=>dayOf(n.at)===g)]).filter(x=>x[1].length);
+  const empty={all:['bell','No notifications yet','Outbid alerts, wins and payment reminders show up here.'],unread:['check','You\'re all caught up','Nothing unread. Older notifications stay in All.'],bids:['act','No bid alerts','Watch a lot or place a bid to get alerts.'],orders:['trophy','No order updates','Wins, payments and handovers show up here.'],account:['user','No account updates','Identity checks and listing reviews show up here.']}[f];
+  return bar(0,'Notifications',true,un?`<button class="tbtn" data-a="read-all">Read all</button>`:'')+`<div class="pad" style="gap:10px">
+  <div class="seg nseg" role="group" aria-label="Filter">${[['all','All'],['unread',`Unread${un?' '+un:''}`],['bids','Bids'],['orders','Orders'],['account','Account']].map(([k,t])=>`<button data-a="nf" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div>
+  ${groups.map(([g,ns])=>`<span class="ov">${g}</span><div class="card" style="gap:0;padding:2px 0">${ns.map(nRow).join('')}</div>`).join('')||`<div class="emptyst">${ic(empty[0],28)}<div class="b">${empty[1]}</div><div class="sm mut">${empty[2]}</div></div>`}
+  ${all.length?`<button class="tbtn" style="align-self:center;color:var(--mut)" data-a="go" data-v="editprofile" data-id="prefs">${ic('bell',14)} Notification settings</button>`:''}</div>`}
+function vNotif(p){const n=S.notifs.find(x=>x.id===p.id);if(!n)return bar(0,'Notification')+`<div class="pad"><div class="emptyst">${ic('alert',28)}<div class="b">Notification deleted</div></div></div>`;
+  const{cat,link}=nInfo(n);let gone=link?.v==='gone'||(link?.v==='lot'&&!S.lots[link.id])||(link?.v==='order'&&!S.orders[link.id]);
+  return bar(0,'Notification',true,`<button class="ib" data-a="notif-del" data-id="${n.id}" aria-label="Delete notification">${ic('trash',20)}</button>`)+`<div class="pad">
+  <div class="card" style="align-items:flex-start;gap:12px"><span class="chip ${n.kind} nic big">${ic(n.kind==='warn'||n.kind==='neg'?'alert':n.kind==='pos'?'check':n.kind==='info'?'pause':'bell',26)}</span>
+   <div class="row wrap" style="gap:6px">${chip(NCAT[cat],'off')}<span class="xs mut">${new Date(n.at).toLocaleString('en-PK',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Karachi'})}</span></div>
+   <h2 class="d" style="margin:0;font-size:22px;line-height:1.2">${esc(n.title)}</h2><div>${esc(n.body)}</div></div>
+  ${gone?`<div class="panel off sm">${ic('alert',18)}<div>The item this was about is no longer available.</div></div>`:link?`<button class="btn" data-a="notif-go" data-id="${n.id}">${esc(link.label)}${ic('right',18)}</button>`:''}
+  <button class="btn sec" data-a="notif-unread" data-id="${n.id}">Mark as unread</button></div>`}
+
+/* avatar + simple single-photo picker (reuses the upload pipeline) */
+function avatar(u,s=58){const src=u?.avatar;return src?`<img class="av" src="${src}" alt="" style="width:${s}px;height:${s}px">`:`<span class="av" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.42)}px" aria-hidden="true">${esc((u?.name||'?').trim()[0]||'?').toUpperCase()}</span>`}
+function avPicker(key,u,removed){UI.upSlots[key]=['Photo'];const it=upState(key).items.Photo,src=it?.status==='done'?it.thumb:removed?null:u?.avatar;
+  const face=src?`<img class="av" src="${src}" alt="Profile photo" style="width:96px;height:96px">`:`<span class="av" style="width:96px;height:96px;font-size:40px">${esc(((UI.draft['ep-name']??UI.draft['ob-name']??u?.name)||'?').trim()[0]||'?').toUpperCase()}</span>`;
+  const st=it&&it.status!=='done'?`<span class="avov">${it.status==='uploading'?`${it.progress||0}%`:it.status==='reading'?spin(20):ic('alert',20)}</span>`:'';
+  return`<div class="avpick"><label class="avwrap" data-drop="${key}">${face}${st}<span class="avcam">${ic('cam',16)}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-up="${key}" data-slot="Photo" class="vh" aria-label="Choose profile photo"></label>
+   <div class="row" style="gap:6px">${it&&['failed'].includes(it.status)?`<button class="tbtn" data-a="up-retry" data-k="${key}" data-slot="Photo">Retry upload</button>`:''}${it&&it.status==='rejected'?`<span class="xs" style="color:var(--da)">${esc(it.error)}</span>`:''}
+   ${src&&(!it||it.status==='done')?`<button class="tbtn" style="color:var(--da)" data-a="av-rm" data-k="${key}">Remove photo</button>`:!it?`<span class="xs mut">Optional · tap to add a photo</span>`:''}</div></div>`}
+
+/* ---- sign-up: phone → OTP → create profile → done ---- */
+const OBK='av-new';
+function obState(){return UI.ob??={step:'welcome',tries:0}}
+const normPhone=s=>{const d=String(s).replace(/\D/g,'');const m=d.match(/^(?:92|0)?(3\d{9})$/);return m?'+92 '+m[1].slice(0,3)+' '+m[1].slice(3):null};
+function obShell(inner){const t=UI.toast,ob=obState();
+  return`<div class="phone" aria-label="Nilami sign-up"><div class="scr" id="scr">${netBanner()}${UI.loading>Date.now()?skForm():inner}</div>
+  ${ob.sms&&ob.sms.until>Date.now()?`<div class="sms" role="status"><span class="logo" style="width:28px;height:28px;border-radius:8px;font-size:14px">N</span><div><div class="xs b">Messages · now</div><div class="sm">Nilami: your code is <b>${ob.sms.code}</b>. Never share it. Valid 5 min.</div></div></div>`:''}
+  ${t?`<div class="toast ${t.kind}" role="status">${esc(t.text)}</div>`:''}${UI.splash>Date.now()?splash():''}</div>`}
+const steps=(n)=>`<div class="nlbar" aria-label="Step ${n} of 3">${[1,2,3].map(i=>`<span style="background:${i<=n?'var(--ink)':'var(--line)'}"></span>`).join('')}</div>`;
+const errBox=()=>UI.err?`<div class="sm b" style="color:var(--da)" role="alert">${esc(UI.err)}</div>`:'';
+function vOnboard(){const ob=obState(),d=UI.draft;
+  if(ob.step==='welcome')return obShell(`<div class="obw"><span class="logo" style="width:72px;height:72px;border-radius:20px;font-size:36px">N</span>
+   <h1 class="d" style="font-size:32px;margin:0">Nilami</h1><div class="mut" style="text-align:center;max-width:280px">Verified auctions. Your deposit and payment are held safely until you have the item.</div>
+   <div class="col" style="gap:10px;width:100%;margin-top:auto">${[['shield','Every seller is identity-checked'],['lock','Money held until handover'],['clock','Live auctions with fair soft close']].map(([i,t])=>`<div class="row sm">${ic(i,18)}${t}</div>`).join('')}</div>
+   <button class="btn" style="width:100%" data-a="ob" data-s="phone">Create account</button><button class="btn sec" style="width:100%" data-a="ob-login">I already have an account</button>
+   <div class="xs mut" style="text-align:center">اردو میں بھی دستیاب</div></div>`);
+  if(ob.step==='phone')return obShell(bar(0,'Your phone number')+`<div class="pad">${steps(1)}
+   <div class="sm mut">We send a 6-digit code by SMS. Your number stays private: other users never see it.</div>
+   <div class="fld"><label for="ob-phone">Mobile number</label><div class="pfx"><span>🇵🇰 +92</span><input id="ob-phone" inputmode="tel" autocomplete="tel" placeholder="300 1234567" value="${esc(d['ob-phone']||'')}" aria-describedby="ob-ph-h"></div><div id="ob-ph-h" class="xs mut">Pakistani mobile numbers only (03xx).</div></div>
+   ${errBox()}<button class="btn" data-a="ob-send" ${UI.pending?'disabled':''}>${UI.pending?spin(16)+'Sending code…':'Send code'}</button>
+   <div class="xs mut">By continuing you agree to Nilami's Terms and Privacy Policy.</div></div>`);
+  if(ob.step==='otp'){const lock=ob.lockUntil>Date.now(),exp=ob.expires<Date.now();
+   return obShell(bar(0,'Enter the code')+`<div class="pad">${steps(1)}
+   <div class="sm">Sent to <b>${esc(ob.phone)}</b> <button class="tbtn" data-a="ob" data-s="phone">Change</button></div>
+   <div class="fld"><label for="ob-otp">6-digit code</label><input id="ob-otp" class="otpin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" value="${esc(d['ob-otp']||'')}" ${lock?'disabled':''}></div>
+   ${lock?`<div class="panel neg sm">${ic('lock',18)}<div>Too many wrong codes. Try again in 15 minutes, or contact support.</div></div>`:exp?`<div class="panel warn sm">${ic('clock',18)}<div>${ob.tries>=5?'Too many wrong codes. This code no longer works; request a new one.':'This code has expired. Request a new one.'}</div></div>`:ob.tries?`<div class="sm" style="color:var(--da)" role="alert">Wrong code. ${5-ob.tries} attempt${5-ob.tries===1?'':'s'} left.</div>`:''}
+   ${errBox()}<button class="btn" data-a="ob-verify" ${UI.pending||lock?'disabled':''}>${UI.pending?spin(16)+'Checking…':'Verify'}</button>
+   <div class="row sb sm"><span class="mut">Didn't get it?</span>${ob.resendAt>Date.now()?`<span class="mut" data-rt="${ob.resendAt}">Resend in ${Math.ceil((ob.resendAt-Date.now())/1000)} s</span>`:`<button class="tbtn" data-a="ob-send">Resend code</button>`}</div>
+   <div class="xs mut">Demo: the code arrives as an SMS banner at the top of the phone.</div></div>`)}
+  if(ob.step==='profile'){const sell=d['ob-sell']===true;
+   return obShell(bar(0,'Create your profile',false)+`<form class="pad" data-f="ob-profile" novalidate>${steps(2)}
+   ${avPicker(OBK,null,false)}
+   <div class="fld"><label for="ob-name">Full name</label><input id="ob-name" autocomplete="name" placeholder="As on your CNIC" value="${esc(d['ob-name']||'')}" aria-describedby="ob-n-h"><div id="ob-n-h" class="xs mut">Must match your CNIC for identity checks. Bidders only ever see an alias like "Bidder 3".</div></div>
+   <div class="fld"><label for="ob-city">City</label><select id="ob-city"><option value="">Choose your city</option>${CITIES.map(c=>`<option ${d['ob-city']===c?'selected':''}>${c}</option>`).join('')}</select></div>
+   <div class="fld"><label for="ob-email">Email (optional)</label><input id="ob-email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(d['ob-email']||'')}"><div class="xs mut">For receipts. We send a link to confirm it.</div></div>
+   <div class="fld"><span class="lbl">App language</span><div class="seg">${[['en','English'],['ur','اردو']].map(([k,t])=>`<button type="button" data-a="ob-lang" data-l="${k}" aria-pressed="${(d['ob-lang']||'en')===k}">${t}</button>`).join('')}</div></div>
+   <fieldset class="fs"><legend class="lbl">I want to</legend><label class="chk"><input type="checkbox" checked disabled> Buy at auctions</label><label class="chk"><input type="checkbox" id="ob-sell" ${sell?'checked':''}> Sell my items too</label>
+   ${sell?`<div class="panel info xs">${ic('shield',16)}<div>Sellers verify their CNIC and add a bank account for payouts before the first listing goes live.</div></div>`:''}</fieldset>
+   <label class="chk"><input type="checkbox" id="ob-terms" ${d['ob-terms']?'checked':''}> I agree to the Terms, the deposit rules and the Privacy Policy</label>
+   ${errBox()}<button class="btn" type="submit" ${UI.pending||busy(OBK)?'disabled':''}>${UI.pending?spin(16)+'Creating account…':busy(OBK)?spin(16)+'Uploading photo…':'Create account'}</button></form>`)}
+  if(ob.step==='done'){const u=S.users.new;
+   return obShell(`<div class="obw">${steps(3)}${avatar(u,88)}<h1 class="d" style="font-size:28px;margin:0;text-align:center">Welcome, ${esc(u.name.split(' ')[0])}</h1>
+   <div class="mut" style="text-align:center">Your account is ready. A few things unlock more of Nilami:</div>
+   <div class="card" style="width:100%;gap:0;padding:4px 14px">${[['check','Phone verified',chip('Done','pos')],['shield','Verify identity (CNIC)',u.roles.includes('SELLER')?chip('Needed to sell','warn'):chip('Needed for cars','off')],['mail','Confirm email',u.email?chip('Link sent','info'):chip('Not added','off')]].map(([i,t,c])=>`<div class="li">${ic(i,18)}<span class="sm" style="flex:1">${t}</span>${c}</div>`).join('')}</div>
+   <button class="btn" style="width:100%;margin-top:auto" data-a="ob-finish">Start exploring</button><button class="btn sec" style="width:100%" data-a="ob-finish" data-kyc="1">Verify identity now</button></div>`)}
+}
+
+/* ---- edit profile ---- */
+const EPK=()=>'av-'+UI.as;
+function epInit(){const u=me(),d=UI.draft,p=u.prefs||defPrefs();Object.assign(d,{'ep-name':u.name,'ep-city':u.city||'','ep-email':u.email||'','ep-lang':u.lang||'en','ep-av-rm':false});PREFS.forEach(([k])=>d['ep-p-'+k]=p[k]!==false);delete UI.up[EPK()]}
+function epDirty(){const u=me(),d=UI.draft,p=u.prefs||defPrefs();if(!('ep-name' in d))return false;const it=upState(EPK()).items.Photo;
+  return d['ep-name']!==u.name||d['ep-city']!==(u.city||'')||d['ep-email']!==(u.email||'')||d['ep-lang']!==(u.lang||'en')||d['ep-av-rm']||!!it||PREFS.some(([k])=>d['ep-p-'+k]!==(p[k]!==false))}
+function vEditProfile(p){const u=me(),d=UI.draft;if(!('ep-name' in d))epInit();const locked=u.kyc==='APPROVED'||u.kyc==='SUBMITTED',dirty=epDirty();
+  return bar(0,'Edit profile',true,`<button class="tbtn" data-a="ep-save" ${dirty&&!UI.pending?'':'disabled'}>${UI.pending?spin(14):'Save'}</button>`)+`<form class="pad" data-f="ep" novalidate>
+  ${avPicker(EPK(),u,d['ep-av-rm'])}
+  <span class="ov">Personal details</span>
+  <div class="fld"><label for="ep-name">Full name ${locked?ic('lock',13):''}</label><input id="ep-name" autocomplete="name" value="${esc(d['ep-name'])}" ${locked?'readonly aria-readonly="true"':''} aria-describedby="ep-n-h"><div id="ep-n-h" class="xs mut">${locked?'Locked: it matches your verified CNIC. To change it, contact support with your new CNIC.':'Use the name on your CNIC. Other bidders see only an alias.'}</div></div>
+  <div class="fld"><label for="ep-city">City</label><select id="ep-city">${CITIES.map(c=>`<option ${d['ep-city']===c?'selected':''}>${c}</option>`).join('')}</select><div class="xs mut">Shown to the other side after a sale, for handover.</div></div>
+  <div class="fld"><label for="ep-phone">Mobile number</label><div class="row"><input id="ep-phone" readonly value="${esc(u.phone||'+92 300 0000000')}" style="flex:1"><button type="button" class="btn sec sm" data-a="sheet" data-s="phone">Change</button></div><div class="xs mut">${ic('check',12)} Verified · never shown to other users</div></div>
+  <div class="fld"><label for="ep-email">Email</label><input id="ep-email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(d['ep-email'])}"><div class="xs mut">${u.email&&d['ep-email']===u.email?(u.emailOk?`${ic('check',12)} Confirmed`:'Waiting for you to open the confirmation link'):d['ep-email']?'We will send a confirmation link to the new address.':'Optional. Used for receipts.'}</div></div>
+  <div class="fld"><span class="lbl">App language</span><div class="seg">${[['en','English'],['ur','اردو']].map(([k,t])=>`<button type="button" data-a="ep-lang" data-l="${k}" aria-pressed="${d['ep-lang']===k}">${t}</button>`).join('')}</div></div>
+  <span class="ov" id="prefs">Notifications</span>
+  <div class="card" style="gap:0;padding:4px 14px">${PREFS.map(([k,t,s])=>`<label class="li tgl"><span style="flex:1"><span class="sm b" style="display:block">${t}</span><span class="xs mut">${s}</span></span><input type="checkbox" role="switch" id="ep-p-${k}" ${d['ep-p-'+k]?'checked':''}><span class="sw" aria-hidden="true"></span></label>`).join('')}
+   <div class="li"><span style="flex:1"><span class="sm b" style="display:block">Payment deadlines by SMS</span><span class="xs mut">Always on, so a missed alert never costs you a deposit</span></span>${ic('lock',16)}</div></div>
+  ${errBox()}<button class="btn" type="submit" ${dirty&&!UI.pending?'':'disabled'}>${UI.pending?spin(16)+'Saving…':dirty?'Save changes':'No changes'}</button>
+  <div class="xs mut" style="text-align:center">Member since ${new Date(u.created).toLocaleDateString('en-PK',{month:'long',year:'numeric'})}</div></form>`}
+function epSave(){const u=me(),d=UI.draft;if(!guardNet())return;
+  const name=d['ep-name'].trim().replace(/\s+/g,' '),email=d['ep-email'].trim();
+  if(!/^[\p{L} .'-]{3,60}$/u.test(name)){UI.err='Enter your full name (3 to 60 letters).';return}
+  if(email&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)){UI.err='That email address doesn\'t look right.';return}
+  if(busy(EPK())){UI.err='Wait for the photo to finish uploading.';return}
+  UI.pending=true;UI.err=null;setTimeout(()=>{const ch=[],it=upState(EPK()).items.Photo;
+    if(name!==u.name){ch.push('name');u.name=name}if(d['ep-city']!==u.city){ch.push('city');u.city=d['ep-city']}
+    if(email!==(u.email||'')){ch.push('email');u.email=email;u.emailOk=false}if(d['ep-lang']!==(u.lang||'en')){ch.push('language');u.lang=d['ep-lang']}
+    if(it?.status==='done'){ch.push('photo');u.avatar=it.thumb}else if(d['ep-av-rm']){ch.push('photo removed');u.avatar=null}
+    const np={};PREFS.forEach(([k])=>np[k]=!!d['ep-p-'+k]);if(JSON.stringify(np)!==JSON.stringify({...defPrefs(),...u.prefs})){ch.push('notification settings');u.prefs=np}
+    log('USER','profile.updated',`${u.name}: ${ch.join(', ')||'nothing'} changed${ch.includes('email')&&email?' · confirmation link emailed':''}`);
+    UI.pending=false;Object.keys(d).filter(k=>k.startsWith('ep-')).forEach(k=>delete d[k]);delete UI.up[EPK()];back();toast(ch.includes('email')&&email?'Saved. Check your inbox to confirm the email.':'Profile saved','pos');render()},lat())}
+function phoneSheet(){const ps=UI.ps||{};return`<h2 class="d" style="margin:0">Change mobile number</h2>
+  ${ps.code?`<div class="sm">Code sent to <b>${esc(ps.phone)}</b>. Demo code: <b>${ps.code}</b></div><div class="fld"><label for="ps-otp">6-digit code</label><input id="ps-otp" class="otpin" inputmode="numeric" maxlength="6" value="${esc(UI.draft['ps-otp']||'')}"></div>`
+   :`<div class="sm mut">We text a code to the new number. Your old number keeps working until it's confirmed.</div><div class="fld"><label for="ps-phone">New mobile number</label><div class="pfx"><span>+92</span><input id="ps-phone" inputmode="tel" placeholder="300 1234567" value="${esc(UI.draft['ps-phone']||'')}"></div></div>`}
+  ${errBox()}<div class="row"><button class="btn sec" data-a="close">Cancel</button><button class="btn" data-a="${ps.code?'ps-verify':'ps-send'}">${ps.code?'Confirm':'Send code'}</button></div>`}
+function discardSheet(){return`<h2 class="d" style="margin:0">Discard changes?</h2><div class="sm mut">You have edits that aren't saved.</div><div class="row"><button class="btn sec" data-a="close">Keep editing</button><button class="btn dan" data-a="ep-discard">Discard</button></div>`}
+
+/* extra actions; returns true when handled */
+function acctAct(a,d){const ob=a.startsWith("ob")?obState():UI.ob||{};switch(a){
+  case'ob':UI.ob.step=d.s;UI.err=null;startLoad();return true;
+  case'ob-login':toast('Log in works the same way: phone number, then the code.','info');UI.ob.step='phone';return true;
+  case'ob-send':{if(!guardNet())return true;const ph=normPhone(UI.draft['ob-phone']||'');if(!ph){UI.err='Enter a Pakistani mobile number, e.g. 300 1234567.';return true}
+    if(Object.values(S.users).some(u=>u.phone===ph&&u.id!=='new')){UI.err='This number already has an account. Log in instead.';return true}
+    if(ob.lockUntil>Date.now()){UI.err='Too many attempts. Try again later.';return true}
+    UI.pending=true;UI.err=null;setTimeout(()=>{const code=String(Math.floor(100000+Math.random()*900000));ob.sends=(ob.sends||[]).filter(x=>Date.now()-x<3600000);if(ob.sends.length>=5){UI.pending=false;UI.err='Too many codes sent to this number. Try again in an hour.';render();return}ob.sends.push(Date.now());Object.assign(ob,{step:'otp',phone:ph,code,expires:Date.now()+5*60000,resendAt:Date.now()+60000,tries:0,sms:{code,until:Date.now()+9000}});
+      delete UI.draft['ob-otp'];UI.pending=false;log('SYSTEM','otp.sent',`SMS to ${ph.slice(0,7)}•••• · code hashed, 5-min expiry, 30 s resend cooldown`);render()},lat());return true}
+  case'ob-verify':{if(!guardNet())return true;const c=(UI.draft['ob-otp']||'').replace(/\D/g,'');if(c.length!==6){UI.err='Enter all 6 digits.';return true}UI.err=null;
+    if(ob.expires<Date.now())return true;
+    UI.pending=true;setTimeout(()=>{UI.pending=false;if(c!==ob.code){ob.tries++;log('SYSTEM','otp.failed',`attempt ${ob.tries} of 5`);if(ob.tries>=5){ob.expires=0;ob.code=null;ob.resendAt=Math.min(ob.resendAt,Date.now()+60000);log('SYSTEM','otp.invalidated','5 wrong attempts: code invalidated, request a new one (UC-02)')}}
+      else{ob.step='profile';ob.sms=null;log('SYSTEM','otp.verified',`${ob.phone.slice(0,7)}•••• verified → session started`);startLoad()}render()},lat());return true}
+  case'ob-lang':UI.draft['ob-lang']=d.l;return true;
+  case'ob-finish':UI.ob=null;UI.tab.new='home';UI.stack.new=[];if(d.kyc){UI.tab.new='profile';go('kyc')}startLoad();return true;
+  case'nf':UI.nf=d.f;return true;
+  case'open-notif':{const n=S.notifs.find(x=>x.id===d.id);if(n){n.read=true;go('notif',{id:n.id})}return true}
+  case'notif-go':{const n=S.notifs.find(x=>x.id===d.id),{link}=nInfo(n);if(!link)return true;
+    if(link.v==='tab'){UI.tab[UI.as]=link.t;UI.stack[UI.as]=[]}else if(link.v==='order')go('order',{id:link.id});else if(link.v==='lot'){const l=S.lots[link.id];go(['LIVE','PAUSED'].includes(l.status)&&myDep(l)==='HELD'?'live':'lot',{id:l.id})}
+    startLoad();return true}
+  case'notif-unread':{const n=S.notifs.find(x=>x.id===d.id);n.read=false;back();toast('Marked as unread','info');return true}
+  case'notif-del':{S.notifs=S.notifs.filter(x=>x.id!==d.id);back();toast('Notification deleted','off');return true}
+  case'ep-lang':UI.draft['ep-lang']=d.l;return true;
+  case'av-rm':delete UI.up[d.k];if(d.k===EPK())UI.draft['ep-av-rm']=true;return true;
+  case'ep-save':epSave();return true;
+  case'ep-discard':Object.keys(UI.draft).filter(k=>k.startsWith('ep-')).forEach(k=>delete UI.draft[k]);delete UI.up[EPK()];UI.sheet=null;back();return true;
+  case'ps-send':{if(!guardNet())return true;const ph=normPhone(UI.draft['ps-phone']||'');if(!ph){UI.err='Enter a Pakistani mobile number.';return true}
+    if(ph===me().phone){UI.err='That is already your number.';return true}if(Object.values(S.users).some(u=>u.phone===ph)){UI.err='This number belongs to another account.';return true}
+    UI.ps={phone:ph,code:String(Math.floor(100000+Math.random()*900000))};UI.err=null;log('SYSTEM','otp.sent',`number change: code to ${ph.slice(0,7)}••••`);return true}
+  case'ps-verify':{if((UI.draft['ps-otp']||'').trim()!==UI.ps.code){UI.err='Wrong code. Check the SMS and try again.';return true}
+    const u=me(),old=u.phone;u.phone=UI.ps.phone;log('USER','phone.changed',`${u.name}: number changed (old number notified by SMS)`);notify(u.id,'Mobile number changed','If this wasn\'t you, contact support now.','warn');
+    UI.ps=null;UI.sheet=null;delete UI.draft['ps-otp'];delete UI.draft['ps-phone'];UI.err=null;toast('Number changed','pos');return true}
+}return false}
+function obSubmit(){const d=UI.draft,name=(d['ob-name']||'').trim().replace(/\s+/g,' '),email=(d['ob-email']||'').trim();if(!guardNet())return;
+  if(!/^[\p{L} .'-]{3,60}$/u.test(name)){UI.err='Enter your full name as on your CNIC (3 to 60 letters).';return}
+  if(!d['ob-city']){UI.err='Choose your city.';return}
+  if(email&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)){UI.err='That email address doesn\'t look right.';return}
+  if(!d['ob-terms']){UI.err='Please accept the Terms to continue.';return}
+  if(busy(OBK)){UI.err='Wait for the photo to finish uploading.';return}
+  UI.pending=true;UI.err=null;setTimeout(()=>{const it=upState(OBK).items.Photo,sell=d['ob-sell']===true;
+    S.users.new={id:'new',name,roles:sell?['BUYER','SELLER']:['BUYER'],kyc:'NONE',payouts:false,city:d['ob-city'],phone:UI.ob.phone,email,emailOk:false,lang:d['ob-lang']||'en',avatar:it?.status==='done'?it.thumb:null,prefs:defPrefs(),created:now(),defaults:0,suspended:false};
+    log('USER','user.created',`${name} · ${d['ob-city']} · ${sell?'buyer + seller':'buyer'}${email?' · email confirmation sent':''}`);
+    notify('new','Welcome to Nilami','Verify your identity to bid on cars and to sell.','pos');UI.toast=null;
+    Object.keys(d).filter(k=>k.startsWith('ob-')).forEach(k=>delete d[k]);delete UI.up[OBK];UI.ob.step='done';UI.pending=false;render()},lat())}
+
+/* ================= boot ================= */
+if(!load())seed();
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT')return;
+  if(t.dataset.a==='close-bg'&&e.target!==t)return;e.preventDefault();act(t.dataset.a,t.dataset,{target:e.target,currentTarget:t})});
+document.addEventListener('change',e=>{if(e.target.dataset.a==='rivals'){S.rivals=e.target.checked;render()}
+  if(e.target.dataset.up){const fs=[...e.target.files];e.target.value='';if(fs.length)handleFiles(e.target.dataset.up,e.target.dataset.slot,fs)}
+  if(e.target.type==='checkbox'&&/^(ob|ep)-/.test(e.target.id||'')){UI.draft[e.target.id]=e.target.checked;UI.err=null;render()}
+  if(e.target.id==='nl-cat'){UI.draft['nl-cat']=e.target.value;render()}});
+document.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]');if(z){e.preventDefault();z.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest('[data-drop]');if(z)z.classList.remove('over')});
+document.addEventListener('drop',e=>{const z=e.target.closest('[data-drop]');if(z){e.preventDefault();handleFiles(z.dataset.drop,'*',[...e.dataTransfer.files])}});
+document.addEventListener('input',e=>{if(e.target.id)UI.draft[e.target.id]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+  if(e.target.id?.startsWith('ep-')){const dt=epDirty();document.querySelectorAll('[data-a=ep-save],form[data-f=ep] button[type=submit]').forEach(b=>{b.disabled=!dt;if(b.type==='submit')b.textContent=dt?'Save changes':'No changes'})}});
+document.addEventListener('submit',e=>{e.preventDefault();submit(e.target)});
+window.__nilami={get S(){return S},get UI(){return UI},runJobs,setSpeed,now};
+render();
+setInterval(()=>{tick();let ch=false;try{ch=runJobs()}catch(err){console.error(err)}
+  if(UI.toast&&!UI.toast.at)UI.toast.at=Date.now();if(UI.toast&&Date.now()-UI.toast.at>3500){UI.toast=null;ch=true}
+  document.querySelectorAll('[data-rt]').forEach(e=>{const s=Math.ceil((+e.dataset.rt-Date.now())/1000);if(s<=0)ch=true;else e.textContent=`Resend in ${s} s`});
+  if(UI.ob?.sms&&UI.ob.sms.until<Date.now()){UI.ob.sms=null;ch=true}
+  for(const k of ['loading','splash']){if(UI[k]&&Date.now()>UI[k]){UI[k]=0;ch=true}}if(UI.sync&&Date.now()>UI.sync){UI.sync=0;ch=true}
+  if(ch)render()},250);
+
+}
+</script>
+</body>
+</html>
